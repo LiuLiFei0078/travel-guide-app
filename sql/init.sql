@@ -1,0 +1,123 @@
+CREATE DATABASE IF NOT EXISTS travel_guide_app
+DEFAULT CHARACTER SET utf8mb4
+DEFAULT COLLATE utf8mb4_unicode_ci;
+
+USE travel_guide_app;
+
+-- 用户表
+CREATE TABLE IF NOT EXISTS user (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '用户ID',
+    username VARCHAR(50) NOT NULL COMMENT '用户名',
+    password VARCHAR(100) DEFAULT NULL COMMENT '密码',
+    nickname VARCHAR(50) DEFAULT NULL COMMENT '昵称',
+    avatar VARCHAR(255) DEFAULT NULL COMMENT '头像',
+    phone VARCHAR(20) DEFAULT NULL COMMENT '手机号',
+    status TINYINT DEFAULT 1 COMMENT '状态：1正常，0禁用',
+    created_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    updated_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间'
+) COMMENT='用户表';
+
+-- 城市表
+CREATE TABLE IF NOT EXISTS city (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '城市ID',
+    name VARCHAR(50) NOT NULL COMMENT '城市名称',
+    cover_image VARCHAR(255) DEFAULT NULL COMMENT '封面图',
+    description TEXT COMMENT '城市简介',
+    sort INT DEFAULT 0 COMMENT '排序',
+    status TINYINT DEFAULT 1 COMMENT '状态：1启用，0禁用',
+    created_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    updated_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间'
+) COMMENT='城市表';
+
+-- 景点表
+CREATE TABLE IF NOT EXISTS scenic_spot (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '景点ID',
+    city_id BIGINT NOT NULL COMMENT '城市ID',
+    name VARCHAR(100) NOT NULL COMMENT '景点名称',
+    cover_image VARCHAR(255) DEFAULT NULL COMMENT '封面图',
+    address VARCHAR(255) DEFAULT NULL COMMENT '地址',
+    latitude DECIMAL(10,6) DEFAULT NULL COMMENT '纬度',
+    longitude DECIMAL(10,6) DEFAULT NULL COMMENT '经度',
+    open_time VARCHAR(100) DEFAULT NULL COMMENT '开放时间',
+    ticket_price VARCHAR(100) DEFAULT NULL COMMENT '门票价格',
+    description TEXT COMMENT '景点介绍',
+    tips TEXT COMMENT '游玩提示',
+    sort INT DEFAULT 0 COMMENT '排序',
+    status TINYINT DEFAULT 1 COMMENT '状态：1启用，0禁用',
+    created_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    updated_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    INDEX idx_city_id (city_id),
+    INDEX idx_name (name)
+) COMMENT='景点表';
+
+-- 攻略文章表
+CREATE TABLE IF NOT EXISTS guide_article (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '攻略ID',
+    city_id BIGINT DEFAULT NULL COMMENT '城市ID',
+    title VARCHAR(150) NOT NULL COMMENT '标题',
+    cover_image VARCHAR(255) DEFAULT NULL COMMENT '封面图',
+    summary VARCHAR(300) DEFAULT NULL COMMENT '摘要',
+    content LONGTEXT COMMENT '正文内容',
+    tags VARCHAR(255) DEFAULT NULL COMMENT '标签，逗号分隔',
+    view_count INT DEFAULT 0 COMMENT '浏览量',
+    sort INT DEFAULT 0 COMMENT '排序',
+    status TINYINT DEFAULT 1 COMMENT '状态：1发布，0下架',
+    created_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    updated_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    INDEX idx_city_id (city_id),
+    INDEX idx_title (title)
+) COMMENT='攻略文章表';
+
+-- 推荐路线表
+CREATE TABLE IF NOT EXISTS travel_route (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '路线ID',
+    city_id BIGINT NOT NULL COMMENT '城市ID',
+    title VARCHAR(150) NOT NULL COMMENT '路线标题',
+    cover_image VARCHAR(255) DEFAULT NULL COMMENT '封面图',
+    summary VARCHAR(300) DEFAULT NULL COMMENT '路线摘要',
+    days INT DEFAULT 1 COMMENT '游玩天数',
+    sort INT DEFAULT 0 COMMENT '排序',
+    status TINYINT DEFAULT 1 COMMENT '状态：1启用，0禁用',
+    created_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    updated_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    INDEX idx_city_id (city_id)
+) COMMENT='推荐路线表';
+
+-- 路线详情表
+CREATE TABLE IF NOT EXISTS route_detail (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '路线详情ID',
+    route_id BIGINT NOT NULL COMMENT '路线ID',
+    spot_id BIGINT DEFAULT NULL COMMENT '景点ID',
+    day_no INT DEFAULT 1 COMMENT '第几天',
+    sort INT DEFAULT 0 COMMENT '当天排序',
+    title VARCHAR(150) DEFAULT NULL COMMENT '节点标题',
+    description TEXT COMMENT '节点说明',
+    created_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    updated_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    INDEX idx_route_id (route_id),
+    INDEX idx_spot_id (spot_id)
+) COMMENT='路线详情表';
+
+-- 收藏表
+CREATE TABLE IF NOT EXISTS favorite (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '收藏ID',
+    user_id BIGINT NOT NULL COMMENT '用户ID',
+    target_id BIGINT NOT NULL COMMENT '收藏目标ID',
+    target_type VARCHAR(30) NOT NULL COMMENT '收藏类型：spot景点，guide攻略，route路线',
+    created_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    UNIQUE KEY uk_user_target (user_id, target_id, target_type),
+    INDEX idx_user_id (user_id)
+) COMMENT='收藏表';
+
+-- 首页轮播图表
+CREATE TABLE IF NOT EXISTS banner (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '轮播图ID',
+    title VARCHAR(100) DEFAULT NULL COMMENT '标题',
+    image_url VARCHAR(255) NOT NULL COMMENT '图片地址',
+    link_type VARCHAR(30) DEFAULT NULL COMMENT '跳转类型：city、spot、guide、route',
+    link_id BIGINT DEFAULT NULL COMMENT '跳转目标ID',
+    sort INT DEFAULT 0 COMMENT '排序',
+    status TINYINT DEFAULT 1 COMMENT '状态：1启用，0禁用',
+    created_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    updated_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间'
+) COMMENT='首页轮播图表';

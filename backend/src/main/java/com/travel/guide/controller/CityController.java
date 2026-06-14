@@ -1,0 +1,99 @@
+package com.travel.guide.controller;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.travel.guide.common.Result;
+import com.travel.guide.entity.City;
+import com.travel.guide.service.CityService;
+import org.springframework.util.StringUtils;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/cities")
+public class CityController {
+
+    private final CityService cityService;
+
+    public CityController(CityService cityService) {
+        this.cityService = cityService;
+    }
+
+    @GetMapping
+    public Result<Page<City>> pageCities(
+            @RequestParam(defaultValue = "1") Long page,
+            @RequestParam(defaultValue = "10") Long size,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Integer status) {
+
+        LambdaQueryWrapper<City> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper
+                .like(StringUtils.hasText(keyword), City::getName, keyword)
+                .eq(status != null, City::getStatus, status)
+                .orderByAsc(City::getSort)
+                .orderByDesc(City::getId);
+
+        return Result.success(cityService.page(new Page<>(page, size), queryWrapper));
+    }
+
+    @GetMapping("/{id}")
+    public Result<City> getCity(@PathVariable Long id) {
+        City city = cityService.getById(id);
+        if (city == null) {
+            return Result.fail("城市不存在");
+        }
+        return Result.success(city);
+    }
+
+    @PostMapping
+    public Result<City> createCity(@RequestBody City city) {
+        if (city == null || !StringUtils.hasText(city.getName())) {
+            return Result.fail("城市名称不能为空");
+        }
+
+        city.setId(null);
+        if (city.getStatus() == null) {
+            city.setStatus(1);
+        }
+        if (city.getSort() == null) {
+            city.setSort(0);
+        }
+
+        cityService.save(city);
+        return Result.success(city);
+    }
+
+    @PutMapping("/{id}")
+    public Result<City> updateCity(@PathVariable Long id, @RequestBody City city) {
+        if (city == null) {
+            return Result.fail("请求参数不能为空");
+        }
+
+        City existingCity = cityService.getById(id);
+        if (existingCity == null) {
+            return Result.fail("城市不存在");
+        }
+
+        city.setId(id);
+        cityService.updateById(city);
+        return Result.success(cityService.getById(id));
+    }
+
+    @DeleteMapping("/{id}")
+    public Result<Void> deleteCity(@PathVariable Long id) {
+        City city = cityService.getById(id);
+        if (city == null) {
+            return Result.fail("城市不存在");
+        }
+
+        cityService.removeById(id);
+        return Result.success();
+    }
+}
