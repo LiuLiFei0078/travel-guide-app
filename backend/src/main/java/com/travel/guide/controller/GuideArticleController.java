@@ -1,0 +1,120 @@
+package com.travel.guide.controller;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.travel.guide.common.Result;
+import com.travel.guide.entity.GuideArticle;
+import com.travel.guide.service.GuideArticleService;
+import org.springframework.util.StringUtils;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/guides")
+public class GuideArticleController {
+
+    private final GuideArticleService guideArticleService;
+
+    public GuideArticleController(GuideArticleService guideArticleService) {
+        this.guideArticleService = guideArticleService;
+    }
+
+    @GetMapping
+    public Result<Page<GuideArticle>> pageGuideArticles(
+            @RequestParam(defaultValue = "1") Long page,
+            @RequestParam(defaultValue = "10") Long size,
+            @RequestParam(required = false) Long cityId,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Integer status) {
+
+        LambdaQueryWrapper<GuideArticle> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper
+                .eq(cityId != null, GuideArticle::getCityId, cityId)
+                .and(StringUtils.hasText(keyword), wrapper -> wrapper
+                        .like(GuideArticle::getTitle, keyword)
+                        .or()
+                        .like(GuideArticle::getSummary, keyword)
+                        .or()
+                        .like(GuideArticle::getTags, keyword))
+                .eq(status != null, GuideArticle::getStatus, status)
+                .orderByAsc(GuideArticle::getSort)
+                .orderByDesc(GuideArticle::getId);
+
+        return Result.success(guideArticleService.page(new Page<>(page, size), queryWrapper));
+    }
+
+    @GetMapping("/{id}")
+    public Result<GuideArticle> getGuideArticle(@PathVariable Long id) {
+        GuideArticle guideArticle = guideArticleService.getById(id);
+        if (guideArticle == null) {
+            return Result.fail("攻略不存在");
+        }
+
+        LambdaUpdateWrapper<GuideArticle> updateWrapper = new LambdaUpdateWrapper<>();
+        updateWrapper
+                .eq(GuideArticle::getId, id)
+                .setSql("view_count = COALESCE(view_count, 0) + 1");
+        guideArticleService.update(updateWrapper);
+
+        return Result.success(guideArticleService.getById(id));
+    }
+
+    @PostMapping
+    public Result<GuideArticle> createGuideArticle(@RequestBody GuideArticle guideArticle) {
+        if (guideArticle == null) {
+            return Result.fail("请求参数不能为空");
+        }
+        if (!StringUtils.hasText(guideArticle.getTitle())) {
+            return Result.fail("攻略标题不能为空");
+        }
+
+        guideArticle.setId(null);
+        if (guideArticle.getViewCount() == null) {
+            guideArticle.setViewCount(0);
+        }
+        if (guideArticle.getStatus() == null) {
+            guideArticle.setStatus(1);
+        }
+        if (guideArticle.getSort() == null) {
+            guideArticle.setSort(0);
+        }
+
+        guideArticleService.save(guideArticle);
+        return Result.success(guideArticle);
+    }
+
+    @PutMapping("/{id}")
+    public Result<GuideArticle> updateGuideArticle(@PathVariable Long id, @RequestBody GuideArticle guideArticle) {
+        if (guideArticle == null) {
+            return Result.fail("请求参数不能为空");
+        }
+
+        GuideArticle existingGuideArticle = guideArticleService.getById(id);
+        if (existingGuideArticle == null) {
+            return Result.fail("攻略不存在");
+        }
+
+        guideArticle.setId(id);
+        guideArticleService.updateById(guideArticle);
+        return Result.success(guideArticleService.getById(id));
+    }
+
+    @DeleteMapping("/{id}")
+    public Result<Void> deleteGuideArticle(@PathVariable Long id) {
+        GuideArticle guideArticle = guideArticleService.getById(id);
+        if (guideArticle == null) {
+            return Result.fail("攻略不存在");
+        }
+
+        guideArticleService.removeById(id);
+        return Result.success();
+    }
+}
