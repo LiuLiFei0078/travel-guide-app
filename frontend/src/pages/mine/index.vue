@@ -25,6 +25,12 @@
       </view>
     </view>
 
+    <view class="card admin-entry-card">
+      <view class="sub-title">管理后台</view>
+      <view class="muted admin-tip">当前为本地开发管理入口，生产环境需要增加管理员权限控制。</view>
+      <button class="primary-btn admin-btn" @click="goAdmin">进入管理后台</button>
+    </view>
+
     <SectionTitle title="我的收藏" />
     <view v-if="!currentUser">
       <EmptyState text="登录后查看收藏" />
@@ -107,6 +113,11 @@ export default {
         url: '/pages/user/profile'
       })
     },
+    goAdmin() {
+      uni.navigateTo({
+        url: '/pages/admin/index'
+      })
+    },
     logout() {
       clearCurrentUser()
       this.currentUser = null
@@ -170,5 +181,17 @@ export default {
 
 .favorite-card {
   margin-bottom: 18rpx;
+}
+
+.admin-entry-card {
+  margin-top: 24rpx;
+}
+
+.admin-tip {
+  margin-top: 10rpx;
+}
+
+.admin-btn {
+  margin-top: 18rpx;
 }
 </style>

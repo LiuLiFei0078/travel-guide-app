@@ -80,6 +80,84 @@
       }
     },
     {
+      "path": "pages/admin/index",
+      "style": {
+        "navigationBarTitleText": "管理后台"
+      }
+    },
+    {
+      "path": "pages/admin/banner-list",
+      "style": {
+        "navigationBarTitleText": "Banner 管理"
+      }
+    },
+    {
+      "path": "pages/admin/banner-form",
+      "style": {
+        "navigationBarTitleText": "编辑 Banner"
+      }
+    },
+    {
+      "path": "pages/admin/city-list",
+      "style": {
+        "navigationBarTitleText": "城市管理"
+      }
+    },
+    {
+      "path": "pages/admin/city-form",
+      "style": {
+        "navigationBarTitleText": "编辑城市"
+      }
+    },
+    {
+      "path": "pages/admin/spot-list",
+      "style": {
+        "navigationBarTitleText": "景点管理"
+      }
+    },
+    {
+      "path": "pages/admin/spot-form",
+      "style": {
+        "navigationBarTitleText": "编辑景点"
+      }
+    },
+    {
+      "path": "pages/admin/guide-list",
+      "style": {
+        "navigationBarTitleText": "攻略管理"
+      }
+    },
+    {
+      "path": "pages/admin/guide-form",
+      "style": {
+        "navigationBarTitleText": "编辑攻略"
+      }
+    },
+    {
+      "path": "pages/admin/route-list",
+      "style": {
+        "navigationBarTitleText": "路线管理"
+      }
+    },
+    {
+      "path": "pages/admin/route-form",
+      "style": {
+        "navigationBarTitleText": "编辑路线"
+      }
+    },
+    {
+      "path": "pages/admin/route-detail-list",
+      "style": {
+        "navigationBarTitleText": "路线明细"
+      }
+    },
+    {
+      "path": "pages/admin/route-detail-form",
+      "style": {
+        "navigationBarTitleText": "编辑路线明细"
+      }
+    },
+    {
       "path": "pages/mine/index",
       "style": {
         "navigationBarTitleText": "我的"

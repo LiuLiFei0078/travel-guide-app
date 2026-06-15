@@ -7,8 +7,33 @@ export function getCities(params) {
   })
 }
 
+export const getCityList = getCities
+
 export function getCityDetail(id) {
   return request({
     url: `/api/cities/${id}`
+  })
+}
+
+export function createCity(data) {
+  return request({
+    url: '/api/cities',
+    method: 'POST',
+    data
+  })
+}
+
+export function updateCity(id, data) {
+  return request({
+    url: `/api/cities/${id}`,
+    method: 'PUT',
+    data
+  })
+}
+
+export function deleteCity(id) {
+  return request({
+    url: `/api/cities/${id}`,
+    method: 'DELETE'
   })
 }
