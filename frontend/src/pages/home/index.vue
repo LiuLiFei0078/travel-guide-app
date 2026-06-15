@@ -24,6 +24,14 @@
       </swiper>
       <view v-else class="banner-placeholder large">暂无轮播图</view>
 
+      <view class="planner-entry card" @click="goPage('/pages/planner/index')">
+        <view>
+          <view class="planner-title">智能行程规划</view>
+          <view class="planner-desc">选择城市和天数，快速生成旅行路线</view>
+        </view>
+        <view class="planner-action">开始</view>
+      </view>
+
       <SectionTitle title="热门城市" more-text="更多" @more="goPage('/pages/city/list')" />
       <view v-if="hotCities.length" class="city-grid">
         <view v-for="city in hotCities" :key="city.id" class="city-card" @click="goPage(`/pages/city/detail?id=${city.id}`)">
@@ -212,6 +220,37 @@ export default {
   font-size: 34rpx;
   font-weight: 700;
   text-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.35);
+}
+
+.planner-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+  margin-top: 24rpx;
+}
+
+.planner-title {
+  color: #151922;
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.planner-desc {
+  margin-top: 8rpx;
+  color: #7d8794;
+  font-size: 25rpx;
+  line-height: 1.5;
+}
+
+.planner-action {
+  flex: 0 0 auto;
+  padding: 12rpx 22rpx;
+  border-radius: 999rpx;
+  color: #ffffff;
+  background: #1f7a6b;
+  font-size: 24rpx;
+  font-weight: 700;
 }
 
 .city-grid {

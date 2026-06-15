@@ -8,3 +8,4 @@ dist/
 unpackage/
 .hbuilderx/
 .DS_Store
+project.private.config.json

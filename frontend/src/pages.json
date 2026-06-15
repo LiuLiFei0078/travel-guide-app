@@ -8,6 +8,12 @@
       }
     },
     {
+      "path": "pages/planner/index",
+      "style": {
+        "navigationBarTitleText": "智能规划"
+      }
+    },
+    {
       "path": "pages/city/list",
       "style": {
         "navigationBarTitleText": "热门城市"
