@@ -1,0 +1,20 @@
+{
+  "name": "travel-guide-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "uni --host 0.0.0.0",
+    "dev:h5": "uni --host 0.0.0.0",
+    "build:h5": "vite build"
+  },
+  "dependencies": {
+    "@dcloudio/uni-app": "3.0.0-4020420240722001",
+    "@dcloudio/uni-h5": "3.0.0-4020420240722001",
+    "vue": "3.5.13"
+  },
+  "devDependencies": {
+    "@dcloudio/vite-plugin-uni": "3.0.0-4020420240722001",
+    "@vitejs/plugin-vue": "5.2.1",
+    "vite": "5.4.11"
+  }
+}

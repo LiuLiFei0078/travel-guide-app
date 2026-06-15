@@ -3,3 +3,8 @@ target/
 .vscode/
 *.log
 *.class
+node_modules/
+dist/
+unpackage/
+.hbuilderx/
+.DS_Store

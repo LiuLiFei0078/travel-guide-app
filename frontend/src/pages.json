@@ -1,0 +1,97 @@
+{
+  "pages": [
+    {
+      "path": "pages/home/index",
+      "style": {
+        "navigationBarTitleText": "旅游攻略",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
+      "path": "pages/city/list",
+      "style": {
+        "navigationBarTitleText": "热门城市"
+      }
+    },
+    {
+      "path": "pages/city/detail",
+      "style": {
+        "navigationBarTitleText": "城市详情"
+      }
+    },
+    {
+      "path": "pages/spot/list",
+      "style": {
+        "navigationBarTitleText": "景点推荐"
+      }
+    },
+    {
+      "path": "pages/spot/detail",
+      "style": {
+        "navigationBarTitleText": "景点详情"
+      }
+    },
+    {
+      "path": "pages/guide/list",
+      "style": {
+        "navigationBarTitleText": "旅行攻略"
+      }
+    },
+    {
+      "path": "pages/guide/detail",
+      "style": {
+        "navigationBarTitleText": "攻略详情"
+      }
+    },
+    {
+      "path": "pages/route/list",
+      "style": {
+        "navigationBarTitleText": "推荐路线"
+      }
+    },
+    {
+      "path": "pages/route/detail",
+      "style": {
+        "navigationBarTitleText": "路线详情"
+      }
+    },
+    {
+      "path": "pages/search/index",
+      "style": {
+        "navigationBarTitleText": "搜索"
+      }
+    },
+    {
+      "path": "pages/mine/index",
+      "style": {
+        "navigationBarTitleText": "我的"
+      }
+    }
+  ],
+  "tabBar": {
+    "color": "#7d8794",
+    "selectedColor": "#1f7a6b",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/home/index",
+        "text": "首页"
+      },
+      {
+        "pagePath": "pages/search/index",
+        "text": "搜索"
+      },
+      {
+        "pagePath": "pages/mine/index",
+        "text": "我的"
+      }
+    ]
+  },
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "旅游攻略",
+    "navigationBarBackgroundColor": "#ffffff",
+    "backgroundColor": "#f6f7fb"
+  }
+}
