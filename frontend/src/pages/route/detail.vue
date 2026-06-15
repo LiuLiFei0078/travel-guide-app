@@ -9,7 +9,7 @@
       <view class="card">
         <view class="detail-head">
           <view class="title head-title">{{ route.title }}</view>
-          <button class="outline-btn favorite-btn" @click="toggleFavorite">{{ favored ? '取消收藏' : '收藏' }}</button>
+          <button class="outline-btn favorite-btn" @click="toggleFavorite">{{ favoriteButtonText }}</button>
         </view>
         <view class="muted summary">{{ route.summary || '暂无摘要' }}</view>
         <view class="meta-row">
@@ -40,8 +40,7 @@ import { addFavorite, checkFavorite, removeFavorite } from '../../api/favorite'
 import EmptyState from '../../components/EmptyState.vue'
 import LoadingState from '../../components/LoadingState.vue'
 import SectionTitle from '../../components/SectionTitle.vue'
-
-const USER_ID = 1
+import { getCurrentUserId } from '../../utils/auth'
 
 export default {
   components: {
@@ -55,10 +54,17 @@ export default {
       loading: true,
       route: null,
       details: [],
-      favored: false
+      favored: false,
+      currentUserId: null
     }
   },
   computed: {
+    favoriteButtonText() {
+      if (!this.currentUserId) {
+        return '登录后收藏'
+      }
+      return this.favored ? '取消收藏' : '收藏'
+    },
     groupedDetails() {
       const groups = new Map()
       this.details.forEach((item) => {
@@ -80,6 +86,12 @@ export default {
     this.id = options.id
     this.loadDetail()
   },
+  onShow() {
+    this.currentUserId = getCurrentUserId()
+    if (this.route) {
+      this.loadFavoriteStatus()
+    }
+  },
   methods: {
     async loadDetail() {
       this.loading = true
@@ -87,22 +99,40 @@ export default {
         const data = await getRouteDetail(this.id)
         this.route = data.route
         this.details = data.details || []
-        this.favored = await checkFavorite({
-          userId: USER_ID,
-          targetId: this.id,
-          targetType: 'route'
-        })
+        await this.loadFavoriteStatus()
       } catch (error) {
         console.error(error)
       } finally {
         this.loading = false
       }
     },
+    async loadFavoriteStatus() {
+      this.currentUserId = getCurrentUserId()
+      if (!this.currentUserId) {
+        this.favored = false
+        return
+      }
+
+      this.favored = await checkFavorite({
+        userId: this.currentUserId,
+        targetId: this.id,
+        targetType: 'route'
+      })
+    },
     async toggleFavorite() {
+      this.currentUserId = getCurrentUserId()
+      if (!this.currentUserId) {
+        uni.showToast({ title: '请先登录', icon: 'none' })
+        uni.navigateTo({
+          url: '/pages/user/login'
+        })
+        return
+      }
+
       try {
         if (this.favored) {
           await removeFavorite({
-            userId: USER_ID,
+            userId: this.currentUserId,
             targetId: this.id,
             targetType: 'route'
           })
@@ -111,7 +141,7 @@ export default {
           return
         }
         await addFavorite({
-          userId: USER_ID,
+          userId: this.currentUserId,
           targetId: this.id,
           targetType: 'route'
         })

@@ -9,7 +9,7 @@
       <view class="card">
         <view class="detail-head">
           <view class="title head-title">{{ spot.name }}</view>
-          <button class="outline-btn favorite-btn" @click="toggleFavorite">{{ favored ? '取消收藏' : '收藏' }}</button>
+          <button class="outline-btn favorite-btn" @click="toggleFavorite">{{ favoriteButtonText }}</button>
         </view>
         <view class="meta-row">
           <text v-if="spot.ticketPrice" class="tag">{{ spot.ticketPrice }}</text>
@@ -36,8 +36,7 @@ import { getSpotDetail } from '../../api/spot'
 import { addFavorite, checkFavorite, removeFavorite } from '../../api/favorite'
 import EmptyState from '../../components/EmptyState.vue'
 import LoadingState from '../../components/LoadingState.vue'
-
-const USER_ID = 1
+import { getCurrentUserId } from '../../utils/auth'
 
 export default {
   components: {
@@ -49,34 +48,67 @@ export default {
       id: '',
       loading: true,
       spot: null,
-      favored: false
+      favored: false,
+      currentUserId: null
+    }
+  },
+  computed: {
+    favoriteButtonText() {
+      if (!this.currentUserId) {
+        return '登录后收藏'
+      }
+      return this.favored ? '取消收藏' : '收藏'
     }
   },
   onLoad(options) {
     this.id = options.id
     this.loadDetail()
   },
+  onShow() {
+    this.currentUserId = getCurrentUserId()
+    if (this.spot) {
+      this.loadFavoriteStatus()
+    }
+  },
   methods: {
     async loadDetail() {
       this.loading = true
       try {
         this.spot = await getSpotDetail(this.id)
-        this.favored = await checkFavorite({
-          userId: USER_ID,
-          targetId: this.id,
-          targetType: 'spot'
-        })
+        await this.loadFavoriteStatus()
       } catch (error) {
         console.error(error)
       } finally {
         this.loading = false
       }
     },
+    async loadFavoriteStatus() {
+      this.currentUserId = getCurrentUserId()
+      if (!this.currentUserId) {
+        this.favored = false
+        return
+      }
+
+      this.favored = await checkFavorite({
+        userId: this.currentUserId,
+        targetId: this.id,
+        targetType: 'spot'
+      })
+    },
     async toggleFavorite() {
+      this.currentUserId = getCurrentUserId()
+      if (!this.currentUserId) {
+        uni.showToast({ title: '请先登录', icon: 'none' })
+        uni.navigateTo({
+          url: '/pages/user/login'
+        })
+        return
+      }
+
       try {
         if (this.favored) {
           await removeFavorite({
-            userId: USER_ID,
+            userId: this.currentUserId,
             targetId: this.id,
             targetType: 'spot'
           })
@@ -85,7 +117,7 @@ export default {
           return
         }
         await addFavorite({
-          userId: USER_ID,
+          userId: this.currentUserId,
           targetId: this.id,
           targetType: 'spot'
         })
