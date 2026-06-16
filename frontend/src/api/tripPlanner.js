@@ -13,3 +13,11 @@ export function generateTripPlan(data) {
     data
   })
 }
+
+export function generateOpenTripPlan(data) {
+  return request({
+    url: '/api/ai-trip-planner/generate-open',
+    method: 'POST',
+    data
+  })
+}

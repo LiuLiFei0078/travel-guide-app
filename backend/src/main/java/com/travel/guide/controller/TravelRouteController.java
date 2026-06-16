@@ -3,6 +3,7 @@ package com.travel.guide.controller;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.travel.guide.common.Result;
+import com.travel.guide.dto.SaveOfficialRouteFromAiRequest;
 import com.travel.guide.entity.RouteDetail;
 import com.travel.guide.entity.TravelRoute;
 import com.travel.guide.service.RouteDetailService;
@@ -195,6 +196,22 @@ public class TravelRouteController {
 
         routeDetailService.removeById(detailId);
         return Result.success();
+    }
+
+    @PostMapping("/save-from-ai")
+    public Result<Map<String, Long>> saveOfficialRouteFromAi(@RequestBody SaveOfficialRouteFromAiRequest request) {
+        try {
+            Long routeId = travelRouteService.saveOfficialRouteFromAi(request);
+            Map<String, Long> data = new LinkedHashMap<>();
+            data.put("routeId", routeId);
+            return Result.success(data);
+        } catch (IllegalArgumentException ex) {
+            log.warn("保存AI官方路线参数错误：{}", ex.getMessage());
+            return Result.fail(ex.getMessage());
+        } catch (Exception ex) {
+            log.error("保存AI官方路线失败", ex);
+            return Result.fail("保存AI官方路线失败：" + ex.getMessage());
+        }
     }
 
     private List<RouteDetail> listRouteDetails(Long routeId) {

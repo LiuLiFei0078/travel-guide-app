@@ -26,6 +26,26 @@ public class RouteDetail {
 
     private String description;
 
+    private String amapPoiId;
+
+    private String longitude;
+
+    private String latitude;
+
+    private String transportMode;
+
+    private String transportDistance;
+
+    private String transportDuration;
+
+    private String transportCost;
+
+    private String transportSummary;
+
+    private String address;
+
+    private String checkinTip;
+
     private LocalDateTime createdTime;
 
     private LocalDateTime updatedTime;

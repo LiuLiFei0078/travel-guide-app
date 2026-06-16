@@ -35,6 +35,10 @@ public class ScenicSpot {
 
     private String tips;
 
+    private String amapPoiId;
+
+    private String formattedAddress;
+
     private Integer sort;
 
     private Integer status;

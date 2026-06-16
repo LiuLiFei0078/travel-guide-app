@@ -66,3 +66,11 @@ export function deleteRouteDetail(detailId) {
     method: 'DELETE'
   })
 }
+
+export function saveOfficialRouteFromAi(data) {
+  return request({
+    url: '/api/routes/save-from-ai',
+    method: 'POST',
+    data
+  })
+}

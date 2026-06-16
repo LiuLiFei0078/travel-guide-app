@@ -90,6 +90,17 @@ mvn spring-boot:run
 - 路线管理：维护路线和路线明细入口
 - 路线明细管理：按天分组管理路线节点
 
+### Admin 高德搜索选点
+- 管理员在新增景点时，可通过高德搜索选择真实地点，自动填充名称、地址、经纬度
+- 管理员在新增路线站点时，可通过高德搜索选择真实地点，自动填充站点信息
+- 使用前端 `AmapPoiPicker` 组件，支持单选和多选模式
+
+### Admin AI 生成官方路线
+- 管理员在新增路线时，可选择多个高德地点，由 AI 自动规划天数、站点顺序、交通方式和打卡建议
+- 一键保存为官方路线，保存到 `travel_route` + `route_detail`
+- 保存接口需要管理员权限校验，非管理员调用会被拒绝
+- AI 规划使用开放式 AI 路线规划接口，DeepSeek 不可用时自动回退到规则版
+
 ### 说明
 - 当前后台使用 MVP 级别的 `role` 简单控制，生产环境需要使用 JWT / Spring Security 做真正鉴权
 - 管理员登录页复用现有 `/api/users/login` 接口，只是在前端额外校验 `role`
@@ -178,6 +189,22 @@ mvn spring-boot:run
 - 用户输入多个地点时，只使用高德返回的真实 POI，不编造经纬度或 amapPoiId
 - 未配置高德 Key 时，如果只提供 `placeKeywords` 而无 `selectedPois`，会返回明确失败信息
 - 当前版本只生成路线，不实现路线保存（阶段 2 不含 Admin AI 生成和我的路线保存）
+
+## Admin AI 官方路线保存
+
+### 入口
+- 后端接口：`POST /api/routes/save-from-ai`
+
+### 能力
+- 管理员将 AI 生成的路线保存为官方路线
+- 保存到 `travel_route` + `route_detail`，使用事务保证数据一致性
+- 校验 `adminUserId` 是否为管理员，非管理员返回权限不足
+
+### 说明
+- `adminUserId` 必填，需对应用户的 `role` 为 `admin`
+- 保存时自动填充 title、cityId、days、summary、coverImage、status=1
+- route_detail 填写站点信息（dayNo、spotId、amapPoiId、longitude、latitude、address、checkinTip）和交通信息（transportMode、transportDistance、transportDuration、transportCost、transportSummary）
+- 路线上传到 `travel_route` 和 `route_detail` 表后，普通用户路线列表和路线详情页即可查看
 
 ## 我的 AI 路线攻略
 

@@ -14,6 +14,10 @@
         <view class="label">景点名称 <text class="required">*</text></view>
         <input v-model="form.name" class="input" placeholder="请输入景点名称" />
       </view>
+      <view class="poi-section">
+        <view class="label">从高德地图选择地点</view>
+        <AmapPoiPicker v-model="selectedPoi" mode="single" :city="selectedCityName" @selected="onPoiSelected" />
+      </view>
       <view class="field">
         <view class="label">封面图 <text class="required">*</text></view>
         <input v-model="form.coverImage" class="input" placeholder="https://..." />
@@ -74,16 +78,18 @@
 import { getCityList } from '../../api/city'
 import { createSpot, getSpotDetail, updateSpot } from '../../api/spot'
 import { fillDemoImage, normalizeNumber, normalizeNullableNumber, showError } from '../../utils/admin'
+import AmapPoiPicker from '../../components/AmapPoiPicker.vue'
 import AdminPageHeader from '../../components/AdminPageHeader.vue'
 import LoadingState from '../../components/LoadingState.vue'
 
 export default {
-  components: { AdminPageHeader, LoadingState },
+  components: { AdminPageHeader, LoadingState, AmapPoiPicker },
   data() {
     return {
       id: '',
       loading: false,
       saving: false,
+      selectedPoi: null,
       cityOptions: [],
       cityIndex: 0,
       form: {
@@ -136,6 +142,24 @@ export default {
       const index = this.cityOptions.findIndex((item) => Number(item.id) === Number(this.form.cityId))
       this.cityIndex = index >= 0 ? index : 0
     },
+    onPoiSelected(poi) {
+      if (!poi) return
+      this.form.name = poi.name || ''
+      this.form.address = poi.address || ''
+      this.form.latitude = poi.latitude || ''
+      this.form.longitude = poi.longitude || ''
+      this.form.formattedAddress = poi.address || ''
+      this.form.amapPoiId = poi.amapPoiId || ''
+      if (poi.city && this.cityOptions.length) {
+        const matchedCity = this.cityOptions.find((c) => c.name && c.name.includes(poi.city))
+        if (matchedCity) {
+          this.form.cityId = matchedCity.id
+          this.syncCityIndex()
+        } else {
+          uni.showToast({ title: '未匹配到对应城市，请手动选择', icon: 'none' })
+        }
+      }
+    },
     onCityChange(event) {
       this.cityIndex = Number(event.detail.value)
       const city = this.cityOptions[this.cityIndex]
@@ -187,6 +211,8 @@ export default {
         address: this.form.address,
         latitude: normalizeNullableNumber(this.form.latitude),
         longitude: normalizeNullableNumber(this.form.longitude),
+        amapPoiId: this.form.amapPoiId || null,
+        formattedAddress: this.form.formattedAddress || null,
         openTime: this.form.openTime,
         ticketPrice: this.form.ticketPrice,
         description: this.form.description,
@@ -283,6 +309,14 @@ export default {
 .textarea {
   height: 180rpx;
   padding-top: 18rpx;
+}
+
+.poi-section {
+  margin-bottom: 24rpx;
+  padding: 20rpx;
+  border: 1rpx dashed #c8d6e5;
+  border-radius: 14rpx;
+  background: #fafbfc;
 }
 
 .image-actions {

@@ -21,9 +21,58 @@
         <view class="label">节点标题 <text class="required">*</text></view>
         <input v-model="form.title" class="input" placeholder="请输入节点标题" />
       </view>
+      <view class="poi-section">
+        <view class="label">从高德地图选择路线站点</view>
+        <AmapPoiPicker v-model="selectedPoi" mode="single" @selected="onPoiSelected" />
+      </view>
+      <view class="field">
+        <view class="label">地址</view>
+        <input v-model="form.address" class="input" placeholder="请输入地址" />
+      </view>
+      <view class="field-grid">
+        <view class="field">
+          <view class="label">纬度</view>
+          <input v-model="form.longitude" class="input" placeholder="经度" />
+        </view>
+        <view class="field">
+          <view class="label">经度</view>
+          <input v-model="form.latitude" class="input" placeholder="纬度" />
+        </view>
+      </view>
       <view class="field">
         <view class="label">节点说明</view>
         <textarea v-model="form.description" class="textarea" placeholder="请输入节点说明" />
+      </view>
+      <view class="field">
+        <view class="label">打卡建议</view>
+        <input v-model="form.checkinTip" class="input" placeholder="例如：建议上午前往，避开人流" />
+      </view>
+      <view class="section-title">交通信息</view>
+      <view class="field-grid">
+        <view class="field">
+          <view class="label">交通方式</view>
+          <picker :range="transportModeOptions" :value="transportModeIndex" @change="onTransportModeChange">
+            <view class="picker-box">{{ transportModeOptions[transportModeIndex] }}</view>
+          </picker>
+        </view>
+        <view class="field">
+          <view class="label">距离</view>
+          <input v-model="form.transportDistance" class="input" placeholder="如 5公里" />
+        </view>
+      </view>
+      <view class="field-grid">
+        <view class="field">
+          <view class="label">耗时</view>
+          <input v-model="form.transportDuration" class="input" placeholder="如 30分钟" />
+        </view>
+        <view class="field">
+          <view class="label">费用</view>
+          <input v-model="form.transportCost" class="input" placeholder="如 15元" />
+        </view>
+      </view>
+      <view class="field">
+        <view class="label">交通说明</view>
+        <input v-model="form.transportSummary" class="input" placeholder="从上一站到本站的交通建议" />
       </view>
       <view class="field">
         <view class="label">排序</view>
@@ -39,26 +88,39 @@
 import { getSpotList } from '../../api/spot'
 import { createRouteDetail, getRouteDetails, updateRouteDetail } from '../../api/route'
 import { normalizeNumber, normalizeNullableNumber, showError } from '../../utils/admin'
+import AmapPoiPicker from '../../components/AmapPoiPicker.vue'
 import AdminPageHeader from '../../components/AdminPageHeader.vue'
 import LoadingState from '../../components/LoadingState.vue'
 
 export default {
-  components: { AdminPageHeader, LoadingState },
+  components: { AdminPageHeader, LoadingState, AmapPoiPicker },
   data() {
     return {
       routeId: '',
       detailId: '',
       loading: false,
       saving: false,
+      selectedPoi: null,
       spotOptions: [],
       spotIndex: 0,
       form: {
         dayNo: '',
         spotId: '',
         title: '',
+        address: '',
+        longitude: '',
+        latitude: '',
         description: '',
-        sort: ''
-      }
+        checkinTip: '',
+        sort: '',
+        transportMode: '',
+        transportDistance: '',
+        transportDuration: '',
+        transportCost: '',
+        transportSummary: ''
+      },
+      transportModeIndex: 0,
+      transportModeOptions: ['请选择', 'walking', 'driving', 'bicycling', 'transit']
     }
   },
   computed: {
@@ -100,6 +162,21 @@ export default {
       const index = this.spotOptions.findIndex((item) => Number(item.id) === Number(this.form.spotId))
       this.spotIndex = index >= 0 ? index : 0
     },
+    onPoiSelected(poi) {
+      if (!poi) return
+      this.form.title = poi.name || ''
+      this.form.address = poi.address || ''
+      this.form.longitude = poi.longitude || ''
+      this.form.latitude = poi.latitude || ''
+      this.form.amapPoiId = poi.amapPoiId || ''
+      if (!this.form.checkinTip) {
+        this.form.checkinTip = '推荐游玩，注意开放时间'
+      }
+    },
+    onTransportModeChange(event) {
+      this.transportModeIndex = Number(event.detail.value)
+      this.form.transportMode = this.transportModeIndex === 0 ? '' : this.transportModeOptions[this.transportModeIndex]
+    },
     onSpotChange(event) {
       this.spotIndex = Number(event.detail.value)
       const spot = this.spotOptions[this.spotIndex]
@@ -138,8 +215,18 @@ export default {
         dayNo: normalizeNumber(this.form.dayNo),
         spotId: normalizeNullableNumber(this.form.spotId),
         title: this.form.title.trim(),
+        address: this.form.address,
+        longitude: this.form.longitude || null,
+        latitude: this.form.latitude || null,
+        amapPoiId: this.form.amapPoiId || null,
         description: this.form.description,
-        sort: normalizeNumber(this.form.sort, 0)
+        checkinTip: this.form.checkinTip,
+        sort: normalizeNumber(this.form.sort, 0),
+        transportMode: this.form.transportMode || null,
+        transportDistance: this.form.transportDistance || null,
+        transportDuration: this.form.transportDuration || null,
+        transportCost: this.form.transportCost || null,
+        transportSummary: this.form.transportSummary || null
       }
     },
     validate() {
@@ -226,6 +313,23 @@ export default {
 .textarea {
   height: 180rpx;
   padding-top: 18rpx;
+}
+
+.poi-section {
+  margin-bottom: 24rpx;
+  padding: 20rpx;
+  border: 1rpx dashed #c8d6e5;
+  border-radius: 14rpx;
+  background: #fafbfc;
+}
+
+.section-title {
+  margin-bottom: 18rpx;
+  padding-bottom: 12rpx;
+  border-bottom: 1rpx solid #eef1f5;
+  color: #151922;
+  font-size: 28rpx;
+  font-weight: 700;
 }
 
 .block-btn {

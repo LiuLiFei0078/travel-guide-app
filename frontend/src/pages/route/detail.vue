@@ -96,11 +96,16 @@
 
             <view class="muted spot-desc">{{ stop.spotDescription || '暂无景点简介' }}</view>
 
+            <view v-if="stop.amapSource" class="amap-source-tag">
+              <text class="amap-source-text">来自高德地图地点</text>
+            </view>
+
             <view class="checkin-card">
               <image v-if="stop.checkinImage" class="checkin-image" :src="stop.checkinImage" mode="aspectFill" />
               <view class="checkin-body">
                 <view class="checkin-title">{{ stop.spotName }} 推荐打卡位</view>
-                <view class="muted">建议选择景点入口、标志性建筑或视野开阔处拍照。</view>
+                <view v-if="stop.checkinTip" class="checkin-tip">{{ stop.checkinTip }}</view>
+                <view v-else class="muted">建议选择景点入口、标志性建筑或视野开阔处拍照。</view>
                 <view class="photo-tip">上午或傍晚光线更柔和，适合拍照。</view>
               </view>
             </view>
@@ -117,21 +122,55 @@
           <view v-if="index < stops.length - 1" class="card transport-card">
             <view class="transport-title">
               <text>从 {{ stop.spotName }} 到 {{ stops[index + 1].spotName }}</text>
-              <text class="transport-sub">选择交通方式</text>
+              <text class="transport-sub">推荐交通</text>
             </view>
-            <view class="transport-options">
-              <view
-                v-for="option in transportOptions"
-                :key="option.type"
-                class="transport-option"
-                :class="{ active: selectedTransport(stop, stops[index + 1]).type === option.type }"
-                @click="chooseTransport(stop, stops[index + 1], option)"
-              >
-              <view class="transport-type">{{ option.label }}</view>
-              <view class="transport-meta">{{ option.time }} · {{ option.cost }}</view>
-              <view class="transport-desc">{{ option.desc }}</view>
+
+            <view v-if="hasSavedTransportInfo(index)" class="saved-transport">
+              <view class="saved-transport-grid">
+                <view class="saved-transport-item">
+                  <text class="saved-label">方式</text>
+                  <text class="saved-value">{{ getSavedTransportInfo(index).modeLabel }}</text>
+                </view>
+                <view v-if="getSavedTransportInfo(index).distance" class="saved-transport-item">
+                  <text class="saved-label">距离</text>
+                  <text class="saved-value">{{ getSavedTransportInfo(index).distance }}</text>
+                </view>
+                <view v-if="getSavedTransportInfo(index).duration" class="saved-transport-item">
+                  <text class="saved-label">时间</text>
+                  <text class="saved-value">{{ getSavedTransportInfo(index).duration }}</text>
+                </view>
+                <view v-if="getSavedTransportInfo(index).cost" class="saved-transport-item">
+                  <text class="saved-label">费用</text>
+                  <text class="saved-value">{{ getSavedTransportInfo(index).cost }}</text>
+                </view>
+              </view>
+              <view v-if="getSavedTransportInfo(index).summary" class="saved-transport-summary">
+                <text class="saved-label">路线说明</text>
+                <text class="saved-summary-text">{{ getSavedTransportInfo(index).summary }}</text>
+              </view>
             </view>
-          </view>
+
+            <view v-if="hasSavedTransportInfo(index)" class="other-transport-toggle" @click="toggleOtherTransport(index)">
+              <text>{{ otherTransportExpanded[index] ? '收起' : '其他交通方式' }}</text>
+              <text class="toggle-arrow">{{ otherTransportExpanded[index] ? '▲' : '▼' }}</text>
+            </view>
+
+            <view v-if="!hasSavedTransportInfo(index) || otherTransportExpanded[index]">
+              <view class="transport-options">
+                <view
+                  v-for="option in transportOptions"
+                  :key="option.type"
+                  class="transport-option"
+                  :class="{ active: selectedTransport(stop, stops[index + 1]).type === option.type }"
+                  @click="chooseTransport(stop, stops[index + 1], option)"
+                >
+                  <view class="transport-type">{{ option.label }}</view>
+                  <view class="transport-meta">{{ option.time }} · {{ option.cost }}</view>
+                  <view class="transport-desc">{{ option.desc }}</view>
+                </view>
+              </view>
+            </view>
+
             <view class="transport-result">
               <view class="transport-result-title">{{ transportResult(stop, stops[index + 1]).title }}</view>
               <view class="transport-result-line">{{ transportResult(stop, stops[index + 1]).meta }}</view>
@@ -219,7 +258,8 @@ export default {
       geocoder: null,
       currentZoom: 12,
       transportResults: {},
-      planningSegmentKey: ''
+      planningSegmentKey: '',
+      otherTransportExpanded: {}
     }
   },
   computed: {
@@ -317,7 +357,10 @@ export default {
       }
     },
     async enrichStops() {
-      const spotIds = [...new Set(this.details.map((item) => item.spotId).filter(Boolean))]
+      const stopDetails = this.details.filter((d) => (d.dayNo || 0) >= 1)
+      const transferDetails = this.details.filter((d) => (d.dayNo || 0) === 0)
+
+      const spotIds = [...new Set(stopDetails.map((item) => item.spotId).filter(Boolean))]
       const spotMap = {}
       await Promise.all(spotIds.map(async (spotId) => {
         try {
@@ -327,34 +370,58 @@ export default {
         }
       }))
 
+      const transferMap = {}
+      for (const td of transferDetails) {
+        if (!td.title) continue
+        const arrowIndex = td.title.indexOf(' -> ')
+        if (arrowIndex < 0) continue
+        const fromName = td.title.substring(0, arrowIndex).trim()
+        transferMap[fromName] = {
+          mode: td.transportMode || '',
+          modeLabel: this.transportModeLabel(td.transportMode),
+          distance: td.transportDistance || '',
+          duration: td.transportDuration || '',
+          cost: td.transportCost || '',
+          summary: td.transportSummary || ''
+        }
+      }
+
       const dayCounters = {}
-      this.stops = this.details.map((detail, index) => {
+      this.stops = stopDetails.map((detail, index) => {
         const dayNo = detail.dayNo || 1
         dayCounters[dayNo] = (dayCounters[dayNo] || 0) + 1
         const spot = detail.spotId ? spotMap[detail.spotId] : null
         const spotName = spot?.name || detail.title || `路线站点 ${index + 1}`
         const image = detail.coverImage || detail.imageUrl || spot?.coverImage || ''
         const key = `${detail.id || index}-${detail.spotId || 'custom'}`
+        const hasAmapPoi = !detail.spotId && !!detail.amapPoiId
+        const lon = this.numberValue(spot?.longitude ?? spot?.lng ?? detail.longitude)
+        const lat = this.numberValue(spot?.latitude ?? spot?.lat ?? detail.latitude)
         return {
           key,
+          detailIndex: index,
           domId: `route-stop-${index}`,
           order: index + 1,
           dayNo,
           dayOrder: dayCounters[dayNo],
           spotId: detail.spotId,
+          amapPoiId: detail.amapPoiId || null,
+          amapSource: hasAmapPoi,
           title: detail.title || spotName,
           spotName,
           description: detail.description,
           timeRange: this.defaultTimeRange(dayCounters[dayNo]),
           image,
           checkinImage: image || DEFAULT_CHECKIN_IMAGE,
-          spotDescription: spot?.description || '',
-          address: spot?.address || '',
+          spotDescription: spot?.description || detail.description || '',
+          address: spot?.address || detail.address || '',
           openTime: spot?.openTime || '',
           ticketPrice: spot?.ticketPrice || '',
-          longitude: this.numberValue(spot?.longitude ?? spot?.lng),
-          latitude: this.numberValue(spot?.latitude ?? spot?.lat),
-          lngLat: null
+          longitude: lon,
+          latitude: lat,
+          lngLat: null,
+          checkinTip: detail.checkinTip || '',
+          savedTransport: transferMap[spotName] || null
         }
       })
     },
@@ -364,6 +431,58 @@ export default {
       }
       const number = Number(value)
       return Number.isFinite(number) ? number : null
+    },
+    hasSavedTransportInfo(index) {
+      if (index >= this.stops.length - 1) return false
+      const currentStop = this.stops[index]
+      const nextStop = this.stops[index + 1]
+      if (currentStop.savedTransport) return true
+      if (nextStop.savedTransport) return true
+      const nextDetail = this.details.find((d) =>
+        d.title === nextStop.spotName && (d.dayNo || 0) >= 1
+      )
+      if (nextDetail) {
+        return !!(nextDetail.transportMode || nextDetail.transportDistance ||
+                  nextDetail.transportDuration || nextDetail.transportCost ||
+                  nextDetail.transportSummary)
+      }
+      return false
+    },
+    getSavedTransportInfo(index) {
+      if (!this.hasSavedTransportInfo(index)) return null
+      const currentStop = this.stops[index]
+      const nextStop = this.stops[index + 1]
+      if (currentStop.savedTransport) return currentStop.savedTransport
+      if (nextStop.savedTransport) return nextStop.savedTransport
+      const nextDetail = this.details.find((d) =>
+        d.title === nextStop.spotName && (d.dayNo || 0) >= 1
+      )
+      if (nextDetail) {
+        return {
+          mode: nextDetail.transportMode || '',
+          modeLabel: this.transportModeLabel(nextDetail.transportMode),
+          distance: nextDetail.transportDistance || '',
+          duration: nextDetail.transportDuration || '',
+          cost: nextDetail.transportCost || '',
+          summary: nextDetail.transportSummary || ''
+        }
+      }
+      return null
+    },
+    transportModeLabel(mode) {
+      const map = {
+        driving: '打车/驾车',
+        transit: '公交/地铁',
+        walking: '步行',
+        bicycling: '骑行'
+      }
+      return map[mode] || mode || '暂无'
+    },
+    toggleOtherTransport(index) {
+      this.otherTransportExpanded = {
+        ...this.otherTransportExpanded,
+        [index]: !this.otherTransportExpanded[index]
+      }
     },
     sortDetails(details) {
       return [...details].sort((a, b) => {
@@ -612,17 +731,20 @@ export default {
     infoWindowContent(stop) {
       const image = stop.image || stop.checkinImage || DEFAULT_CHECKIN_IMAGE
       const desc = this.truncateText(stop.spotDescription || stop.description || '暂无景点简介', 72)
+      const checkin = stop.checkinTip || '建议选择景点入口、标志性建筑或视野开阔处拍照。'
+      const amapTag = stop.amapSource ? '<div class="map-info-amap">来自高德地图地点</div>' : ''
       return `
         <div class="map-info-card">
           <img class="map-info-image" src="${this.escapeHtml(image)}" alt="${this.escapeHtml(stop.spotName)}" />
           <div class="map-info-body">
             <div class="map-info-title">${this.escapeHtml(stop.spotName)}</div>
             <div class="map-info-meta">第 ${stop.dayNo} 天 · 第 ${stop.dayOrder} 站</div>
+            ${amapTag}
             <div class="map-info-address">地址：${this.escapeHtml(stop.address || '暂无地址')}</div>
             <div class="map-info-address">开放时间：${this.escapeHtml(stop.openTime || '暂无开放时间')}</div>
             <div class="map-info-address">门票：${this.escapeHtml(stop.ticketPrice || '暂无门票信息')}</div>
             <div class="map-info-desc">${this.escapeHtml(desc)}</div>
-            <div class="map-info-checkin">打卡建议：建议选择景点入口、标志性建筑或视野开阔处拍照。</div>
+            <div class="map-info-checkin">打卡建议：${this.escapeHtml(checkin)}</div>
             ${stop.spotId ? `<button type="button" class="map-info-btn" data-map-spot-id="${stop.spotId}">查看景点详情</button>` : ''}
           </div>
         </div>
@@ -1018,6 +1140,17 @@ export default {
   font-weight: 700;
 }
 
+:deep(.map-info-amap) {
+  margin-top: 6px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: #e8f4fd;
+  color: #2f80ed;
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-block;
+}
+
 :deep(.map-info-address),
 :deep(.map-info-desc),
 :deep(.map-info-checkin) {
@@ -1249,6 +1382,20 @@ export default {
   margin-top: 16rpx;
 }
 
+.amap-source-tag {
+  margin-top: 16rpx;
+  padding: 8rpx 16rpx;
+  border-radius: 8rpx;
+  background: #e8f4fd;
+  width: fit-content;
+}
+
+.amap-source-text {
+  color: #2f80ed;
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
 .checkin-card {
   display: flex;
   gap: 18rpx;
@@ -1256,6 +1403,31 @@ export default {
   padding: 18rpx;
   border-radius: 16rpx;
   background: #f6f8fb;
+}
+
+.checkin-tip {
+  color: #2f3b4a;
+  font-size: 24rpx;
+  line-height: 1.45;
+}
+
+.transport-inline {
+  margin-top: 16rpx;
+  padding: 14rpx 18rpx;
+  border-radius: 12rpx;
+  background: #f0f7f4;
+}
+
+.transport-inline-label {
+  color: #1f7a6b;
+  font-size: 24rpx;
+  font-weight: 700;
+}
+
+.transport-inline-text {
+  color: #2f3b4a;
+  font-size: 24rpx;
+  line-height: 1.45;
 }
 
 .checkin-image {
@@ -1291,6 +1463,70 @@ export default {
 
 .transport-card {
   border-left: 6rpx solid #dfe8e5;
+}
+
+.saved-transport {
+  margin-top: 18rpx;
+}
+
+.saved-transport-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12rpx;
+}
+
+.saved-transport-item {
+  padding: 14rpx 16rpx;
+  border-radius: 12rpx;
+  background: #e7f3ee;
+}
+
+.saved-label {
+  display: block;
+  margin-bottom: 4rpx;
+  color: #1f7a6b;
+  font-size: 22rpx;
+  font-weight: 700;
+}
+
+.saved-value {
+  color: #151922;
+  font-size: 26rpx;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.saved-transport-summary {
+  margin-top: 14rpx;
+  padding: 14rpx 16rpx;
+  border-radius: 12rpx;
+  background: #f0f7f4;
+}
+
+.saved-summary-text {
+  display: block;
+  margin-top: 6rpx;
+  color: #2f3b4a;
+  font-size: 24rpx;
+  line-height: 1.5;
+}
+
+.other-transport-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16rpx;
+  padding: 12rpx 18rpx;
+  border-radius: 12rpx;
+  color: #2f80ed;
+  background: #e8f4fd;
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+.toggle-arrow {
+  color: #2f80ed;
+  font-size: 22rpx;
 }
 
 .transport-title {
