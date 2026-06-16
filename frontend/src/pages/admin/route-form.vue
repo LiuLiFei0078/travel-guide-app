@@ -501,7 +501,7 @@ export default {
     async generateAiRoute() {
       const user = getCurrentUser()
       if (!user || !isAdmin()) {
-        uni.showToast({ title: '权限不足，仅管理员可用', icon: 'none' })
+        uni.showToast({ title: '请使用管理员账号登录', icon: 'none' })
         return
       }
       if (!this.aiSelectedPois || !this.aiSelectedPois.length) {
@@ -513,33 +513,83 @@ export default {
         uni.showToast({ title: '请选择游玩天数', icon: 'none' })
         return
       }
+      if (this.aiGenerating) {
+        return
+      }
       this.aiGenerating = true
       this.aiResult = null
       try {
+        const cityName = this.cleanCityName || ''
         const preferences = this.preferenceIndex > 0 ? [this.preferenceOptions[this.preferenceIndex]] : []
+        const selectedPois = this.aiSelectedPois.map((poi) => ({
+          amapPoiId: poi.amapPoiId || '',
+          name: poi.name,
+          address: poi.address || '',
+          longitude: poi.longitude || '',
+          latitude: poi.latitude || ''
+        }))
+        const pace = this.paceOptions[this.paceIndex]
+        const transportModes = this.aiTransportModes
+
+        console.log('[Admin AI路线] 请求参数摘要', {
+          cityName,
+          days,
+          selectedPoisCount: selectedPois.length,
+          preferences,
+          pace,
+          transportModes
+        })
+
         const result = await generateOpenTripPlan({
           userId: user.id,
-          cityName: this.cleanCityName || '',
-          days: days,
-          selectedPois: this.aiSelectedPois.map((poi) => ({
-            amapPoiId: poi.amapPoiId || '',
-            name: poi.name,
-            address: poi.address || '',
-            longitude: poi.longitude || '',
-            latitude: poi.latitude || ''
-          })),
-          preferences: preferences,
-          pace: this.paceOptions[this.paceIndex],
-          preferredTransportModes: this.aiTransportModes,
+          cityName,
+          days,
+          selectedPois,
+          preferences,
+          pace,
+          preferredTransportModes: transportModes,
           extraRequirement: this.aiExtraRequirement
         })
         this.aiResult = result
       } catch (error) {
-        console.error(error)
-        uni.showToast({ title: 'AI 规划失败，请重试', icon: 'none' })
+        console.warn('[Admin AI路线] 生成失败', error)
+        this.showAiError(error)
       } finally {
         this.aiGenerating = false
       }
+    },
+    extractErrorMessage(error) {
+      if (typeof error === 'string') return error
+      if (error && error.message) return error.message
+      if (error && error.response && error.response.data && error.response.data.message) {
+        return error.response.data.message
+      }
+      if (error && error.response && error.response.message) {
+        return error.response.message
+      }
+      return ''
+    },
+    showAiError(error) {
+      const msg = this.extractErrorMessage(error)
+      const lowerMsg = msg.toLowerCase()
+
+      if (lowerMsg.includes('cuqps_has_exceeded_the_limit') || lowerMsg.includes('请求过快') || lowerMsg.includes('限流')) {
+        uni.showToast({ title: '高德搜索过快被限流，请减少地点数量或稍后重试', icon: 'none' })
+        return
+      }
+      if (lowerMsg.includes('userkey_plat_nomatch') || lowerMsg.includes('key 类型不匹配')) {
+        uni.showToast({ title: '高德 Web 服务 Key 类型不匹配，请使用 Web服务 Key', icon: 'none' })
+        return
+      }
+      if (lowerMsg.includes('deepseek') || lowerMsg.includes('api key') || lowerMsg.includes('unauthorized') || lowerMsg.includes('ai')) {
+        uni.showToast({ title: 'AI 服务调用失败，请检查 DeepSeek Key、模型名和额度', icon: 'none' })
+        return
+      }
+      if (msg) {
+        uni.showToast({ title: msg, icon: 'none' })
+        return
+      }
+      uni.showToast({ title: 'AI 规划失败，请稍后重试', icon: 'none' })
     },
     async saveAiToOfficial() {
       const user = getCurrentUser()

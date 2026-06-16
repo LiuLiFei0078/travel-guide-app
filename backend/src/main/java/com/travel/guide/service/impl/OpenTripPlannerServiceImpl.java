@@ -139,6 +139,7 @@ public class OpenTripPlannerServiceImpl implements OpenTripPlannerService {
 
     private List<OpenTripPlanRequest.AmapPoiDTO> collectPois(OpenTripPlanRequest request) {
         List<OpenTripPlanRequest.AmapPoiDTO> result = new ArrayList<>();
+        List<String> failedKeywords = new ArrayList<>();
         if (!CollectionUtils.isEmpty(request.getSelectedPois())) {
             for (OpenTripPlanRequest.AmapPoiDTO dto : request.getSelectedPois()) {
                 if (dto == null || !StringUtils.hasText(dto.getName())) {
@@ -166,7 +167,12 @@ public class OpenTripPlannerServiceImpl implements OpenTripPlannerService {
                         result.add(toPoiDto(first));
                     }
                 } catch (Exception ex) {
-                    log.warn("高德 POI 搜索失败：keyword={}, 原因={}", keyword, sanitizeMessage(ex));
+                    String errMsg = sanitizeMessage(ex);
+                    log.warn("高德 POI 搜索失败：keyword={}, 原因={}", keyword, errMsg);
+                    failedKeywords.add(keyword);
+                    if (errMsg.contains("CUQPS_HAS_EXCEEDED_THE_LIMIT") || errMsg.contains("请求过快")) {
+                        throw new IllegalStateException("高德搜索过快被限流，请减少地点数量或稍后重试");
+                    }
                 }
             }
         } else if (!CollectionUtils.isEmpty(request.getPlaceKeywords()) && !isAmapEnabled()) {
@@ -448,16 +454,28 @@ public class OpenTripPlannerServiceImpl implements OpenTripPlannerService {
 
         HttpResponse<String> response = httpClient.send(httpRequest, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new IllegalStateException("DeepSeek HTTP status " + response.statusCode());
+            String body = response.body();
+            String detail = body != null && body.length() > 200 ? body.substring(0, 200) : body;
+            log.warn("DeepSeek HTTP {}: {}", response.statusCode(), detail);
+            if (response.statusCode() == 401 || response.statusCode() == 403) {
+                throw new IllegalStateException("AI 服务认证失败，请检查 DeepSeek API Key 是否正确");
+            }
+            throw new IllegalStateException("AI 服务调用失败 (HTTP " + response.statusCode() + ")，请检查 DeepSeek Key、模型名和额度");
         }
 
         JsonNode root = OBJECT_MAPPER.readTree(response.body());
         String content = root.path("choices").path(0).path("message").path("content").asText();
         if (!StringUtils.hasText(content)) {
-            throw new IllegalStateException("DeepSeek response content is empty");
+            throw new IllegalStateException("AI 返回内容为空，请检查 DeepSeek Key 和模型名");
         }
 
-        JsonNode planNode = OBJECT_MAPPER.readTree(extractJsonObject(content));
+        JsonNode planNode;
+        try {
+            planNode = OBJECT_MAPPER.readTree(extractJsonObject(content));
+        } catch (Exception ex) {
+            log.warn("AI 返回格式解析失败：content preview={}", content.length() > 100 ? content.substring(0, 100) + "..." : content);
+            throw new IllegalStateException("AI 返回格式解析失败，请减少地点数量后重试");
+        }
         return parseAiDailyPlans(planNode, request, pois);
     }
 
