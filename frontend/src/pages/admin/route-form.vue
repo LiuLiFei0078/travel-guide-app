@@ -5,9 +5,12 @@
     <view v-else class="card">
       <view class="field">
         <view class="label">所属城市 <text class="required">*</text></view>
-        <picker v-if="cityOptions.length" :range="cityOptions" range-key="name" :value="cityIndex" @change="onCityChange">
-          <view class="picker-box">{{ selectedCityName || '请选择城市' }}</view>
-        </picker>
+        <view class="picker-row">
+          <picker v-if="cityOptions.length" :range="cityOptions" range-key="name" :value="cityIndex" @change="onCityChange" class="picker-flex">
+            <view class="picker-box">{{ selectedCityName || '请选择城市' }}</view>
+          </picker>
+          <button class="outline-btn small-btn" @click="openCreateCityModal">新增城市</button>
+        </view>
         <input v-model="form.cityId" class="input" type="number" placeholder="cityId" />
       </view>
       <view class="field">
@@ -198,11 +201,49 @@
         </button>
       </view>
     </view>
+
+    <view v-if="showCreateCityModal" class="modal-overlay" @click="closeCreateCityModal">
+      <view class="modal-card" @click.stop>
+        <view class="modal-header">
+          <text class="modal-title">新增城市</text>
+          <button class="outline-btn small-btn" @click="closeCreateCityModal">关闭</button>
+        </view>
+        <view class="field">
+          <view class="label">城市名称 <text class="required">*</text></view>
+          <input
+            v-model="createCityForm.name"
+            class="input"
+            placeholder="例如：常德"
+            @input="onCreateCityNameInput"
+            @focus="onCreateCityNameFocus"
+            @blur="onCreateCityNameBlur"
+          />
+          <view v-if="createCityTipSuggestions.length && createCityShowTips" class="tip-list">
+            <view
+              v-for="(tip, idx) in createCityTipSuggestions"
+              :key="idx"
+              class="tip-item"
+              @mousedown.prevent="selectCreateCityTip(tip)"
+            >
+              <view class="tip-name">{{ tip.name }}</view>
+              <view class="tip-district">{{ tip.district || tip.address }}</view>
+            </view>
+          </view>
+        </view>
+        <view class="field">
+          <view class="label">省份/地区</view>
+          <input v-model="createCityForm.province" class="input" placeholder="例如：湖南（可选）" />
+        </view>
+        <button class="primary-btn block-btn" :disabled="createCitySaving" @click="quickCreateCity">
+          {{ createCitySaving ? '创建中...' : '创建城市' }}
+        </button>
+      </view>
+    </view>
   </view>
 </template>
 
 <script>
-import { getCityList } from '../../api/city'
+import { getCityList, createCity } from '../../api/city'
 import { createRoute, getRouteDetail, updateRoute, saveOfficialRouteFromAi } from '../../api/route'
 import { generateOpenTripPlan } from '../../api/tripPlanner'
 import { searchAmapPois, searchAmapTips } from '../../api/amap'
@@ -231,6 +272,12 @@ export default {
       tipSuggestions: [],
       tipTimer: null,
       showTipList: false,
+      showCreateCityModal: false,
+      createCityForm: { name: '', province: '' },
+      createCityTipSuggestions: [],
+      createCityTipTimer: null,
+      createCityShowTips: false,
+      createCitySaving: false,
       placeKeywordsText: '',
       batchSearching: false,
       batchCandidates: [],
@@ -387,6 +434,105 @@ export default {
       this.aiSearchCityName = name
       this.tipSuggestions = []
       this.showTipList = false
+    },
+    openCreateCityModal() {
+      this.createCityForm = { name: '', province: '' }
+      this.createCityTipSuggestions = []
+      this.createCityShowTips = false
+      this.showCreateCityModal = true
+    },
+    closeCreateCityModal() {
+      this.showCreateCityModal = false
+    },
+    onCreateCityNameInput() {
+      if (this.createCityTipTimer) {
+        clearTimeout(this.createCityTipTimer)
+      }
+      const val = (this.createCityForm.name || '').trim()
+      if (!val) {
+        this.createCityTipSuggestions = []
+        this.createCityShowTips = false
+        return
+      }
+      this.createCityTipTimer = setTimeout(async () => {
+        try {
+          const tips = await searchAmapTips({ keyword: val })
+          this.createCityTipSuggestions = (tips && tips.length) ? tips.slice(0, 6) : []
+          this.createCityShowTips = this.createCityTipSuggestions.length > 0
+        } catch (e) {
+          console.warn('高德输入提示失败', e)
+          this.createCityTipSuggestions = []
+          this.createCityShowTips = false
+        }
+      }, 300)
+    },
+    onCreateCityNameFocus() {
+      if (this.createCityTipSuggestions.length) {
+        this.createCityShowTips = true
+      }
+    },
+    onCreateCityNameBlur() {
+      setTimeout(() => {
+        this.createCityShowTips = false
+      }, 200)
+    },
+    selectCreateCityTip(tip) {
+      this.createCityForm.name = tip.name || ''
+      if (tip.district) {
+        this.createCityForm.province = tip.district
+      }
+      this.createCityTipSuggestions = []
+      this.createCityShowTips = false
+    },
+    async quickCreateCity() {
+      const name = (this.createCityForm.name || '').trim()
+      if (!name) {
+        uni.showToast({ title: '请输入城市名称', icon: 'none' })
+        return
+      }
+      const existing = this.cityOptions.find(
+        (c) => !c.isUnlimited && c.name === name
+      )
+      if (existing) {
+        this.cityIndex = this.cityOptions.indexOf(existing)
+        this.form.cityId = existing.id
+        this.aiSearchCityName = name
+        this.showCreateCityModal = false
+        uni.showToast({ title: '城市已存在，已自动选择', icon: 'none' })
+        return
+      }
+      this.createCitySaving = true
+      try {
+        const description = this.createCityForm.province
+          ? `${this.createCityForm.province}，由管理员在新增路线时快速创建`
+          : '由管理员在新增路线时快速创建'
+        const created = await createCity({
+          name,
+          description,
+          coverImage: fillDemoImage(Date.now(), 800, 500),
+          sort: 10,
+          status: 1
+        })
+        const newCity = created.city || created
+        const newCityId = newCity.id || newCity.cityId
+        await this.loadCities()
+        const idx = this.cityOptions.findIndex(
+          (c) => !c.isUnlimited && Number(c.id) === Number(newCityId)
+        )
+        if (idx >= 0) {
+          this.cityIndex = idx
+          this.form.cityId = newCityId
+        }
+        this.aiSearchCityName = name
+        this.showCreateCityModal = false
+        uni.showToast({ title: '城市创建成功', icon: 'none' })
+      } catch (error) {
+        console.error('创建城市失败', error)
+        const msg = (error && error.message) || '创建失败'
+        uni.showToast({ title: msg, icon: 'none' })
+      } finally {
+        this.createCitySaving = false
+      }
     },
     splitPlaceKeywords() {
       const text = this.placeKeywordsText || ''
@@ -712,6 +858,22 @@ export default {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18rpx;
+}
+
+.picker-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.picker-flex {
+  flex: 1;
+  min-width: 0;
+}
+
+.picker-row .small-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .label {
@@ -1062,5 +1224,41 @@ export default {
 
 .save-ai-btn {
   margin-top: 24rpx;
+}
+
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+  padding: 32rpx;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 580rpx;
+  padding: 32rpx;
+  border-radius: 16rpx;
+  background: #ffffff;
+  box-shadow: 0 8rpx 32rpx rgba(0, 0, 0, 0.12);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24rpx;
+}
+
+.modal-title {
+  color: #151922;
+  font-size: 30rpx;
+  font-weight: 700;
 }
 </style>
