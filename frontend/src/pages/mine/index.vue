@@ -76,7 +76,7 @@ import { getFavorites, removeFavorite } from '../../api/favorite'
 import EmptyState from '../../components/EmptyState.vue'
 import LoadingState from '../../components/LoadingState.vue'
 import SectionTitle from '../../components/SectionTitle.vue'
-import { clearCurrentUser, getCurrentUser, isAdmin } from '../../utils/auth'
+import { clearCurrentUser, getCurrentUser, getCurrentUserId, isAdmin } from '../../utils/auth'
 
 export default {
   components: {
@@ -105,7 +105,7 @@ export default {
   },
   methods: {
     async loadFavorites() {
-      if (!this.currentUser) {
+      if (!this.currentUser || this.currentUser.id == null) {
         this.favorites = []
         this.loading = false
         return
@@ -152,7 +152,7 @@ export default {
       })
     },
     goMyPlans() {
-      if (!this.currentUser) {
+      if (!getCurrentUserId()) {
         uni.showToast({ title: '请先登录', icon: 'none' })
         uni.navigateTo({ url: '/pages/user/login' })
         return
@@ -162,7 +162,7 @@ export default {
       })
     },
     goNoteForm() {
-      if (!this.currentUser) {
+      if (!getCurrentUserId()) {
         uni.showToast({ title: '请先登录', icon: 'none' })
         uni.navigateTo({ url: '/pages/user/login' })
         return
@@ -172,7 +172,7 @@ export default {
       })
     },
     goMyNotes() {
-      if (!this.currentUser) {
+      if (!getCurrentUserId()) {
         uni.showToast({ title: '请先登录', icon: 'none' })
         uni.navigateTo({ url: '/pages/user/login' })
         return
@@ -205,7 +205,7 @@ export default {
       })
     },
     async cancelFavorite(item) {
-      if (!this.currentUser) {
+      if (!this.currentUser || this.currentUser.id == null) {
         return
       }
       try {

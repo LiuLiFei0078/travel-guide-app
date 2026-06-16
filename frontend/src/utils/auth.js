@@ -18,7 +18,8 @@ export function getCurrentUser() {
 
 export function getCurrentUserId() {
   const user = getCurrentUser()
-  return user && user.id ? user.id : null
+  if (!user) return null
+  return user.id || user.userId || null
 }
 
 export function isLogin() {

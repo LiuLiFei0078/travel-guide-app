@@ -106,7 +106,7 @@
 import { getUserRoutePlanDetail } from '../../api/userRoutePlan'
 import EmptyState from '../../components/EmptyState.vue'
 import LoadingState from '../../components/LoadingState.vue'
-import { getCurrentUser } from '../../utils/auth'
+import { getCurrentUserId } from '../../utils/auth'
 import { hasAmapKey, loadAmap } from '../../utils/amapLoader'
 
 export default {
@@ -143,8 +143,8 @@ export default {
         this.loading = false
         return
       }
-      const user = getCurrentUser()
-      if (!user || user.id == null) {
+      const userId = getCurrentUserId()
+      if (!userId) {
         uni.showToast({ title: '请先登录后查看路线详情', icon: 'none' })
         uni.navigateTo({ url: '/pages/user/login' })
         this.loading = false
@@ -152,7 +152,7 @@ export default {
       }
       this.loading = true
       try {
-        this.detail = await getUserRoutePlanDetail(id, user.id)
+        this.detail = await getUserRoutePlanDetail(id, userId)
         this.$nextTick(() => {
           this.initMap()
         })

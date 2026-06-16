@@ -37,7 +37,7 @@
 import { getMyUserRoutePlans, deleteUserRoutePlan } from '../../api/userRoutePlan'
 import EmptyState from '../../components/EmptyState.vue'
 import LoadingState from '../../components/LoadingState.vue'
-import { getCurrentUser } from '../../utils/auth'
+import { getCurrentUser, getCurrentUserId } from '../../utils/auth'
 
 export default {
   components: {
@@ -57,7 +57,8 @@ export default {
   },
   methods: {
     async loadPlans() {
-      if (!this.currentUser || this.currentUser.id == null) {
+      const userId = getCurrentUserId()
+      if (!userId) {
         this.plans = []
         this.loading = false
         return
@@ -65,7 +66,7 @@ export default {
       this.loading = true
       try {
         this.plans = await getMyUserRoutePlans({
-          userId: this.currentUser.id,
+          userId,
           page: 1,
           size: 20
         })
@@ -87,7 +88,8 @@ export default {
       })
     },
     confirmDelete(plan) {
-      if (!this.currentUser || this.currentUser.id == null) {
+      const userId = getCurrentUserId()
+      if (!userId) {
         uni.showToast({ title: '请先登录', icon: 'none' })
         return
       }
@@ -97,7 +99,7 @@ export default {
         success: async (res) => {
           if (res.confirm) {
             try {
-              await deleteUserRoutePlan(plan.id, this.currentUser.id)
+              await deleteUserRoutePlan(plan.id, userId)
               this.plans = this.plans.filter((p) => p.id !== plan.id)
               uni.showToast({ title: '已删除', icon: 'none' })
             } catch (error) {

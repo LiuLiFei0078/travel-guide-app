@@ -122,7 +122,7 @@ import { getCityList } from '../../api/city'
 import { generateTripPlan, getTripPlannerOptions } from '../../api/tripPlanner'
 import { saveUserRoutePlanFromAi } from '../../api/userRoutePlan'
 import EmptyState from '../../components/EmptyState.vue'
-import { getCurrentUser } from '../../utils/auth'
+import { getCurrentUserId } from '../../utils/auth'
 import { clearLastTripPlan, getLastTripPlan, saveLastTripPlan } from '../../utils/tripPlanStorage'
 
 const DEFAULT_PREFERENCES = [
@@ -310,8 +310,8 @@ export default {
       })
     },
     async saveToMyRoutes() {
-      const user = getCurrentUser()
-      if (!user || user.id == null) {
+      const userId = getCurrentUserId()
+      if (!userId) {
         uni.showToast({ title: '请先登录', icon: 'none' })
         uni.navigateTo({ url: '/pages/user/login' })
         return
@@ -324,7 +324,7 @@ export default {
       try {
         const isOpenPlan = this.isOpenAiPlan()
         const payload = {
-          userId: user.id,
+          userId,
           title: this.plan.title,
           cityName: this.plan.cityName || this.selectedCityName,
           days: this.plan.days,
