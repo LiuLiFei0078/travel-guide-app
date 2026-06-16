@@ -179,6 +179,29 @@ mvn spring-boot:run
 - 未配置高德 Key 时，如果只提供 `placeKeywords` 而无 `selectedPois`，会返回明确失败信息
 - 当前版本只生成路线，不实现路线保存（阶段 2 不含 Admin AI 生成和我的路线保存）
 
+## 我的 AI 路线攻略
+
+### 入口
+前端 -> 我的 -> 我的AI路线
+
+### 能力
+- 智能规划生成结果可保存到我的路线攻略
+- 我的路线列表展示已保存的 AI 路线：标题、城市、天数、摘要、创建时间
+- 点击进入路线详情，按天展示每天站点、交通信息、打卡建议
+- 有 spotId 时显示"查看景点详情"，有 amapPoiId 时显示"来自高德地图地点"
+- 支持删除已保存路线（软删除）
+
+### 后端接口
+- `POST /api/user-route-plans/save-from-ai`：保存 AI 路线，返回 planId
+- `GET /api/user-route-plans/my?userId=1&page=1&size=10`：查询我的路线列表
+- `GET /api/user-route-plans/{id}?userId=1`：查询路线详情（含 stops/transfers/dailyPlans）
+- `DELETE /api/user-route-plans/{id}?userId=1`：删除我的路线（软删除）
+
+### 说明
+- 用户只能查看和删除自己的路线
+- 未登录时提示先登录
+- 不存在 DB 层面的用户身份校验，仅通过 userId 参数区分
+
 ## 本地运行
 
 请查看 [docs/本地运行说明.md](docs/本地运行说明.md)。

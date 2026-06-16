@@ -36,6 +36,12 @@
     </view>
 
     <view class="card note-entry-card">
+      <view class="sub-title">我的AI路线</view>
+      <view class="muted admin-tip">查看和管理AI生成的路线攻略。</view>
+      <button class="primary-btn note-btn" @click="goMyPlans">我的AI路线</button>
+    </view>
+
+    <view class="card note-entry-card">
       <view class="sub-title">我的游记</view>
       <view class="muted admin-tip">发布旅行故事，查看审核状态并管理自己的游记。</view>
       <view class="note-action-row">
@@ -143,6 +149,16 @@ export default {
     goAdminLogin() {
       uni.navigateTo({
         url: '/pages/admin/login'
+      })
+    },
+    goMyPlans() {
+      if (!this.currentUser) {
+        uni.showToast({ title: '请先登录', icon: 'none' })
+        uni.navigateTo({ url: '/pages/user/login' })
+        return
+      }
+      uni.navigateTo({
+        url: '/pages/route/my-plans'
       })
     },
     goNoteForm() {

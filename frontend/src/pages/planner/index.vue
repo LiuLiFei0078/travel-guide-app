@@ -103,17 +103,26 @@
       </view>
     </view>
 
-    <view class="local-actions">
-      <button class="outline-btn action-btn" @click="loadLastPlan">查看上次规划</button>
-      <button class="outline-btn action-btn danger" @click="confirmClearPlan">清空本地规划</button>
-    </view>
+    <view v-if="plan" class="save-actions">
+        <button class="primary-btn save-btn" :disabled="saving" @click="saveToMyRoutes">
+          {{ saving ? '保存中...' : '保存到我的路线攻略' }}
+        </button>
+        <button v-if="savedPlanId" class="outline-btn save-btn" @click="goMyPlans">查看我的路线</button>
+      </view>
+
+      <view class="local-actions">
+        <button class="outline-btn action-btn" @click="loadLastPlan">查看上次规划</button>
+        <button class="outline-btn action-btn danger" @click="confirmClearPlan">清空本地规划</button>
+      </view>
   </view>
 </template>
 
 <script>
 import { getCityList } from '../../api/city'
 import { generateTripPlan, getTripPlannerOptions } from '../../api/tripPlanner'
+import { saveUserRoutePlanFromAi } from '../../api/userRoutePlan'
 import EmptyState from '../../components/EmptyState.vue'
+import { getCurrentUser } from '../../utils/auth'
 import { clearLastTripPlan, getLastTripPlan, saveLastTripPlan } from '../../utils/tripPlanStorage'
 
 const DEFAULT_PREFERENCES = [
@@ -148,6 +157,8 @@ export default {
       selectedPreferences: ['classic'],
       loadingCities: false,
       generating: false,
+      saving: false,
+      savedPlanId: null,
       plan: null
     }
   },
@@ -296,6 +307,124 @@ export default {
     goRoute(id) {
       uni.navigateTo({
         url: `/pages/route/detail?id=${id}`
+      })
+    },
+    async saveToMyRoutes() {
+      const user = getCurrentUser()
+      if (!user) {
+        uni.showToast({ title: '请先登录', icon: 'none' })
+        return
+      }
+      if (!this.plan) {
+        return
+      }
+      this.saving = true
+      try {
+        const isOpenPlan = this.isOpenAiPlan()
+        const payload = {
+          userId: user.id,
+          title: this.plan.title,
+          cityName: this.plan.cityName || this.selectedCityName,
+          days: this.plan.days,
+          summary: this.plan.summary || '',
+          source: this.plan.source || 'ai'
+        }
+        if (isOpenPlan) {
+          payload.allStops = this.buildStopsFromOpenPlan()
+          payload.transfers = this.buildTransfersFromOpenPlan()
+          payload.preferences = Array.isArray(this.plan.preferences)
+            ? this.plan.preferences.join(',')
+            : ''
+          payload.pace = this.plan.pace || ''
+        } else {
+          payload.allStops = this.buildStopsFromRulePlan()
+          payload.transfers = []
+          payload.preferences = ''
+          payload.pace = ''
+        }
+        const result = await saveUserRoutePlanFromAi(payload)
+        this.savedPlanId = result.planId
+        uni.showToast({ title: '已保存到我的路线攻略', icon: 'none' })
+      } catch (error) {
+        console.error(error)
+      } finally {
+        this.saving = false
+      }
+    },
+    isOpenAiPlan() {
+      if (!this.plan) return false
+      if (this.plan.allStops && this.plan.allStops.length) return true
+      if (this.plan.dailyPlans && this.plan.dailyPlans.length) {
+        const firstDay = this.plan.dailyPlans[0]
+        if (firstDay.stops && firstDay.stops.length) return true
+      }
+      return false
+    },
+    buildStopsFromOpenPlan() {
+      const stops = []
+      if (!this.plan || !this.plan.allStops) return stops
+      for (const stop of this.plan.allStops) {
+        stops.push({
+          dayNo: stop.dayNo,
+          stopOrder: stop.stopOrder,
+          amapPoiId: stop.amapPoiId || null,
+          spotId: stop.spotId || null,
+          name: stop.name || '未知站点',
+          address: stop.address || '',
+          longitude: stop.longitude || '',
+          latitude: stop.latitude || '',
+          imageUrl: stop.imageUrl || '',
+          description: stop.description || '',
+          startTime: stop.startTime || '',
+          endTime: stop.endTime || '',
+          stayMinutes: stop.stayMinutes || null,
+          checkinTip: stop.checkinTip || ''
+        })
+      }
+      return stops
+    },
+    buildTransfersFromOpenPlan() {
+      if (!this.plan || !this.plan.transfers) return []
+      return this.plan.transfers.map((t) => ({
+        fromStopOrder: t.fromStopOrder,
+        toStopOrder: t.toStopOrder,
+        fromName: t.fromName || '',
+        toName: t.toName || '',
+        recommendedMode: t.recommendedMode || '',
+        alternativeModes: t.alternativeModes || [],
+        distance: t.distance || '',
+        duration: t.duration || '',
+        cost: t.cost || '',
+        summary: t.summary || '',
+        steps: t.steps || []
+      }))
+    },
+    buildStopsFromRulePlan() {
+      const stops = []
+      if (!this.plan || !this.plan.dailyPlans) return stops
+      let globalOrder = 0
+      for (const day of this.plan.dailyPlans) {
+        if (!day.items) continue
+        for (const item of day.items) {
+          globalOrder++
+          stops.push({
+            dayNo: day.dayNo,
+            stopOrder: globalOrder,
+            spotId: item.spotId || null,
+            name: item.spotName || '未知景点',
+            address: item.address || '',
+            description: item.description || '',
+            startTime: item.timeRange ? item.timeRange.split('-')[0] : '',
+            endTime: item.timeRange ? item.timeRange.split('-')[1] : '',
+            checkinTip: item.tips || ''
+          })
+        }
+      }
+      return stops
+    },
+    goMyPlans() {
+      uni.navigateTo({
+        url: '/pages/route/my-plans'
       })
     }
   }
@@ -502,5 +631,16 @@ export default {
 .action-btn.danger {
   border-color: #c26a5a;
   color: #b75443;
+}
+
+.save-actions {
+  display: flex;
+  gap: 16rpx;
+  margin-bottom: 16rpx;
+}
+
+.save-btn {
+  flex: 1;
+  margin: 0;
 }
 </style>
