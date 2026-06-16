@@ -128,6 +128,35 @@ VITE_AMAP_SECURITY_JS_CODE=你的高德securityJsCode
 
 不要提交 `frontend/.env.local`，也不要把真实高德 Key 写入源码或文档。当前真实地图能力仅面向 H5 本地演示，App 原生打包可能需要后续适配。
 
+## 高德 Web 服务
+
+后端支持高德 Web 服务接口，用于 POI 搜索、地理编码和路线规划。
+
+### 入口
+前端可通过 `/api/amap` 路径调用后端代理的高德接口。
+
+### 能力
+- POI 搜索：根据关键词搜索景点、酒店、餐厅等地点
+- 地理编码：将地址转换为经纬度坐标
+- 路线规划：支持驾车、公交、步行、骑行四种交通方式
+
+### 说明
+- 未配置高德 Web 服务 Key 时，接口会返回明确失败信息，不会 500
+- 前端地图 JS API Key 和后端 Web 服务 Key 是两类配置，分别使用
+
+本地启用示例：
+
+```powershell
+cd F:\projects\travel-guide-app\backend
+$env:MYSQL_PASSWORD="你的MySQL密码"
+$env:AMAP_ENABLED="true"
+$env:AMAP_WEB_SERVICE_KEY="你的高德Web服务Key"
+$env:AMAP_BASE_URL="https://restapi.amap.com"
+mvn spring-boot:run
+```
+
+不要把 `AMAP_WEB_SERVICE_KEY` 写入配置文件或提交到 Git。
+
 ## 本地运行
 
 请查看 [docs/本地运行说明.md](docs/本地运行说明.md)。

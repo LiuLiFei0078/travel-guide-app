@@ -33,6 +33,12 @@ ai:
   model: ${AI_MODEL:deepseek-v4-flash}
   timeout-seconds: ${AI_TIMEOUT_SECONDS:30}
 
+amap:
+  enabled: ${AMAP_ENABLED:false}
+  web-service-key: ${AMAP_WEB_SERVICE_KEY:}
+  base-url: ${AMAP_BASE_URL:https://restapi.amap.com}
+  timeout-seconds: ${AMAP_TIMEOUT_SECONDS:15}
+
 logging:
   level:
     com.travel.guide: INFO
