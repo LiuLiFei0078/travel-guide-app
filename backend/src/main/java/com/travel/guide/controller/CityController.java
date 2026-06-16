@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.travel.guide.common.Result;
 import com.travel.guide.entity.City;
 import com.travel.guide.service.CityService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,6 +21,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/cities")
 public class CityController {
+
+    private static final Logger log = LoggerFactory.getLogger(CityController.class);
 
     private final CityService cityService;
 
@@ -40,7 +44,9 @@ public class CityController {
                 .orderByAsc(City::getSort)
                 .orderByDesc(City::getId);
 
-        return Result.success(cityService.page(new Page<>(page, size), queryWrapper));
+        Page<City> result = cityService.page(new Page<>(page, size), queryWrapper);
+        log.info("查询城市列表成功：page={}, size={}, keyword={}, status={}", page, size, keyword, status);
+        return Result.success(result);
     }
 
     @GetMapping("/{id}")
@@ -49,6 +55,7 @@ public class CityController {
         if (city == null) {
             return Result.fail("城市不存在");
         }
+        log.info("查看城市详情：cityId={}", id);
         return Result.success(city);
     }
 

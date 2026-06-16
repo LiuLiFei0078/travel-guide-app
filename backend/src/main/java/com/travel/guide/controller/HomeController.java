@@ -13,6 +13,8 @@ import com.travel.guide.service.CityService;
 import com.travel.guide.service.GuideArticleService;
 import com.travel.guide.service.ScenicSpotService;
 import com.travel.guide.service.TravelRouteService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -23,6 +25,8 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/home")
 public class HomeController {
+
+    private static final Logger log = LoggerFactory.getLogger(HomeController.class);
 
     private final BannerService bannerService;
 
@@ -54,6 +58,7 @@ public class HomeController {
         homeData.put("recommendSpots", listRecommendSpots());
         homeData.put("recommendGuides", listRecommendGuides());
         homeData.put("recommendRoutes", listRecommendRoutes());
+        log.info("查询首页数据成功");
         return Result.success(homeData);
     }
 

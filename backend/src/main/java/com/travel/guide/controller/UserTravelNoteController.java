@@ -14,6 +14,8 @@ import com.travel.guide.service.UserService;
 import com.travel.guide.service.UserTravelNoteService;
 import com.travel.guide.utils.AdminAuthUtils;
 import com.travel.guide.vo.UserTravelNoteVO;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,6 +32,8 @@ import java.util.Objects;
 @RestController
 @RequestMapping("/api/user-notes")
 public class UserTravelNoteController {
+
+    private static final Logger log = LoggerFactory.getLogger(UserTravelNoteController.class);
 
     private final UserTravelNoteService userTravelNoteService;
 
@@ -132,6 +136,7 @@ public class UserTravelNoteController {
         note.setViewCount(0);
         note.setSort(0);
         userTravelNoteService.save(note);
+        log.info("用户发布游记成功：userId={}, noteId={}", note.getUserId(), note.getId());
         return Result.success(toVO(note));
     }
 
@@ -164,6 +169,7 @@ public class UserTravelNoteController {
         existingNote.setStatus(0);
         existingNote.setRejectReason(null);
         userTravelNoteService.updateById(existingNote);
+        log.info("用户编辑游记成功：userId={}, noteId={}", request.getUserId(), id);
         return Result.success(toVO(userTravelNoteService.getById(id)));
     }
 
@@ -182,6 +188,7 @@ public class UserTravelNoteController {
         }
 
         userTravelNoteService.removeById(id);
+        log.info("用户删除游记成功：userId={}, noteId={}", userId, id);
         return Result.success();
     }
 
@@ -196,6 +203,7 @@ public class UserTravelNoteController {
             @RequestParam(required = false) Integer status) {
 
         if (!adminAuthUtils.isAdmin(adminUserId)) {
+            log.warn("普通用户访问管理员接口被拒绝：userId={}", adminUserId);
             return Result.fail(403, "无管理员权限");
         }
 
@@ -217,6 +225,7 @@ public class UserTravelNoteController {
     public Result<UserTravelNoteVO> approveNote(@PathVariable Long id,
                                                 @RequestParam(required = false) Long adminUserId) {
         if (!adminAuthUtils.isAdmin(adminUserId)) {
+            log.warn("普通用户访问管理员接口被拒绝：userId={}", adminUserId);
             return Result.fail(403, "无管理员权限");
         }
 
@@ -228,6 +237,7 @@ public class UserTravelNoteController {
         note.setStatus(1);
         note.setRejectReason(null);
         userTravelNoteService.updateById(note);
+        log.info("管理员审核通过游记：adminUserId={}, noteId={}", adminUserId, id);
         return Result.success(toVO(userTravelNoteService.getById(id)));
     }
 
@@ -236,6 +246,7 @@ public class UserTravelNoteController {
                                                @RequestParam(required = false) Long adminUserId,
                                                @RequestBody(required = false) UserTravelNoteRejectRequest request) {
         if (!adminAuthUtils.isAdmin(adminUserId)) {
+            log.warn("普通用户访问管理员接口被拒绝：userId={}", adminUserId);
             return Result.fail(403, "无管理员权限");
         }
 
@@ -248,6 +259,7 @@ public class UserTravelNoteController {
         note.setStatus(2);
         note.setRejectReason(StringUtils.hasText(rejectReason) ? rejectReason : "内容不符合发布要求");
         userTravelNoteService.updateById(note);
+        log.info("管理员驳回游记：adminUserId={}, noteId={}", adminUserId, id);
         return Result.success(toVO(userTravelNoteService.getById(id)));
     }
 
@@ -255,6 +267,7 @@ public class UserTravelNoteController {
     public Result<Void> adminDeleteNote(@PathVariable Long id,
                                         @RequestParam(required = false) Long adminUserId) {
         if (!adminAuthUtils.isAdmin(adminUserId)) {
+            log.warn("普通用户访问管理员接口被拒绝：userId={}", adminUserId);
             return Result.fail(403, "无管理员权限");
         }
 
@@ -264,6 +277,7 @@ public class UserTravelNoteController {
         }
 
         userTravelNoteService.removeById(id);
+        log.info("管理员删除游记：adminUserId={}, noteId={}", adminUserId, id);
         return Result.success();
     }
 

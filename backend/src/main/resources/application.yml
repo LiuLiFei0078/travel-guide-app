@@ -16,7 +16,7 @@ mybatis-plus:
   type-aliases-package: com.travel.guide.entity
   configuration:
     map-underscore-to-camel-case: true
-    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
 
 springdoc:
   swagger-ui:
@@ -32,3 +32,10 @@ ai:
   base-url: ${AI_BASE_URL:https://api.deepseek.com}
   model: ${AI_MODEL:deepseek-v4-flash}
   timeout-seconds: ${AI_TIMEOUT_SECONDS:30}
+
+logging:
+  level:
+    com.travel.guide: INFO
+    org.springframework.web: WARN
+    org.mybatis: WARN
+    com.baomidou.mybatisplus: WARN

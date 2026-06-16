@@ -7,6 +7,8 @@ import com.travel.guide.entity.RouteDetail;
 import com.travel.guide.entity.TravelRoute;
 import com.travel.guide.service.RouteDetailService;
 import com.travel.guide.service.TravelRouteService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,6 +27,8 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/routes")
 public class TravelRouteController {
+
+    private static final Logger log = LoggerFactory.getLogger(TravelRouteController.class);
 
     private final TravelRouteService travelRouteService;
 
@@ -56,7 +60,10 @@ public class TravelRouteController {
                 .orderByAsc(TravelRoute::getSort)
                 .orderByDesc(TravelRoute::getId);
 
-        return Result.success(travelRouteService.page(new Page<>(page, size), queryWrapper));
+        Page<TravelRoute> result = travelRouteService.page(new Page<>(page, size), queryWrapper);
+        log.info("查询路线列表成功：page={}, size={}, cityId={}, keyword={}, status={}, days={}",
+                page, size, cityId, keyword, status, days);
+        return Result.success(result);
     }
 
     @GetMapping("/{id}")
@@ -69,6 +76,7 @@ public class TravelRouteController {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("route", travelRoute);
         result.put("details", listRouteDetails(id));
+        log.info("查看路线详情：routeId={}", id);
         return Result.success(result);
     }
 

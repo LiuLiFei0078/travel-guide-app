@@ -5,6 +5,8 @@ import com.travel.guide.common.Result;
 import com.travel.guide.entity.User;
 import com.travel.guide.service.UserService;
 import com.travel.guide.vo.UserVO;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -20,6 +22,8 @@ import java.util.Objects;
 @RestController
 @RequestMapping("/api/users")
 public class UserController {
+
+    private static final Logger log = LoggerFactory.getLogger(UserController.class);
 
     private final UserService userService;
 
@@ -54,27 +58,34 @@ public class UserController {
 
         // MVP only: passwords are stored as plain text for now. Production must use BCrypt or another strong hash.
         userService.save(user);
+        log.info("用户注册成功：username={}", username);
         return Result.success(toVO(user));
     }
 
     @PostMapping("/login")
     public Result<UserVO> login(@RequestBody User loginUser) {
         if (loginUser == null || !StringUtils.hasText(loginUser.getUsername())) {
+            log.warn("用户登录失败：username=空, 原因=用户名不能为空");
             return Result.fail("用户名不能为空");
         }
         if (!StringUtils.hasText(loginUser.getPassword())) {
+            log.warn("用户登录失败：username={}, 原因=密码不能为空", loginUser.getUsername().trim());
             return Result.fail("密码不能为空");
         }
 
-        User user = getByUsername(loginUser.getUsername().trim());
+        String username = loginUser.getUsername().trim();
+        User user = getByUsername(username);
         // MVP only: plain text comparison. Production must compare encrypted password hashes.
         if (user == null || !Objects.equals(user.getPassword(), loginUser.getPassword())) {
+            log.warn("用户登录失败：username={}, 原因=用户名或密码错误", username);
             return Result.fail("用户名或密码错误");
         }
         if (!Objects.equals(user.getStatus(), 1)) {
+            log.warn("用户登录失败：username={}, 原因=账号已被禁用", username);
             return Result.fail("账号已被禁用");
         }
 
+        log.info("用户登录成功：username={}, role={}", user.getUsername(), StringUtils.hasText(user.getRole()) ? user.getRole() : "user");
         return Result.success(toVO(user));
     }
 
@@ -107,6 +118,7 @@ public class UserController {
         }
 
         userService.updateById(existingUser);
+        log.info("用户资料更新成功：userId={}", id);
         return Result.success(toVO(userService.getById(id)));
     }
 
@@ -132,6 +144,7 @@ public class UserController {
 
         user.setPassword(newPassword);
         userService.updateById(user);
+        log.info("用户修改密码成功：userId={}", id);
         return Result.success();
     }
 

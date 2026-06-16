@@ -11,6 +11,8 @@ import com.travel.guide.service.CityService;
 import com.travel.guide.service.GuideArticleService;
 import com.travel.guide.service.ScenicSpotService;
 import com.travel.guide.service.TravelRouteService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -27,6 +29,8 @@ import java.util.Set;
 @RestController
 @RequestMapping("/api/search")
 public class SearchController {
+
+    private static final Logger log = LoggerFactory.getLogger(SearchController.class);
 
     private static final int DEFAULT_LIMIT = 10;
 
@@ -75,6 +79,7 @@ public class SearchController {
         data.put("spots", shouldSearch(searchType, "spot") ? searchSpots(searchKeyword, searchLimit) : Collections.emptyList());
         data.put("guides", shouldSearch(searchType, "guide") ? searchGuides(searchKeyword, searchLimit) : Collections.emptyList());
         data.put("routes", shouldSearch(searchType, "route") ? searchRoutes(searchKeyword, searchLimit) : Collections.emptyList());
+        log.info("查询搜索结果：keyword={}, type={}", searchKeyword, searchType);
         return Result.success(data);
     }
 

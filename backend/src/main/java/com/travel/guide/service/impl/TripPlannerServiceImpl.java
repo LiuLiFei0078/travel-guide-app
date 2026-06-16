@@ -77,6 +77,7 @@ public class TripPlannerServiceImpl implements TripPlannerService {
     @Override
     public TripPlanVO generate(TripPlanGenerateRequest request) {
         validateRequest(request);
+        log.info("开始生成智能行程：cityId={}, days={}, pace={}", request.getCityId(), request.getDays(), normalizePace(request.getPace()));
 
         City city = cityService.getById(request.getCityId());
         if (city == null) {
@@ -90,16 +91,18 @@ public class TripPlannerServiceImpl implements TripPlannerService {
         List<TravelRoute> routes = listRecommendRoutes(city.getId(), request.getDays());
 
         if (shouldUseAi()) {
-            log.info("AI planning enabled, provider={}, model={}", aiProvider(), aiModel());
+            log.info("AI 规划已启用，provider={}, model={}", aiProvider(), aiModel());
             try {
                 TripPlanVO aiPlan = generateByAi(request, city, pace, preferences, spots, guides, routes);
-                log.info("DeepSeek planning success");
+                log.info("DeepSeek 行程规划成功");
                 return aiPlan;
             } catch (Exception ex) {
-                log.warn("DeepSeek planning failed, fallback to rule planner: {}", sanitizeExceptionMessage(ex));
+                log.warn("DeepSeek 行程规划失败，已回退规则版：原因={}", sanitizeExceptionMessage(ex));
             }
+        } else if (Boolean.TRUE.equals(aiProperties.getEnabled())) {
+            log.info("未配置 AI Key，使用规则版行程规划");
         } else {
-            log.info("AI planning disabled or API key missing, use rule planner");
+            log.info("AI 未启用，使用规则版行程规划");
         }
 
         return generateByRule(request, city, pace, preferences, spots, guides, routes);
@@ -133,6 +136,7 @@ public class TripPlannerServiceImpl implements TripPlannerService {
         plan.setRecommendRoutes(routes);
         plan.setTips(buildTips(preferences, request.getDays(), spots.isEmpty()));
         plan.setGeneratedTime(LocalDateTime.now());
+        log.info("规则版行程规划生成成功：cityId={}, days={}", city.getId(), request.getDays());
         return plan;
     }
 

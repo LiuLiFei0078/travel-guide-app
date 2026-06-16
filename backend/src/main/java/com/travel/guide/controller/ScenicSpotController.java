@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.travel.guide.common.Result;
 import com.travel.guide.entity.ScenicSpot;
 import com.travel.guide.service.ScenicSpotService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,6 +21,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/spots")
 public class ScenicSpotController {
+
+    private static final Logger log = LoggerFactory.getLogger(ScenicSpotController.class);
 
     private final ScenicSpotService scenicSpotService;
 
@@ -45,7 +49,9 @@ public class ScenicSpotController {
                 .orderByAsc(ScenicSpot::getSort)
                 .orderByDesc(ScenicSpot::getId);
 
-        return Result.success(scenicSpotService.page(new Page<>(page, size), queryWrapper));
+        Page<ScenicSpot> result = scenicSpotService.page(new Page<>(page, size), queryWrapper);
+        log.info("查询景点列表成功：page={}, size={}, cityId={}, keyword={}, status={}", page, size, cityId, keyword, status);
+        return Result.success(result);
     }
 
     @GetMapping("/{id}")
@@ -54,6 +60,7 @@ public class ScenicSpotController {
         if (scenicSpot == null) {
             return Result.fail("景点不存在");
         }
+        log.info("查看景点详情：spotId={}", id);
         return Result.success(scenicSpot);
     }
 

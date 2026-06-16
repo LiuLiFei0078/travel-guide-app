@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.travel.guide.common.Result;
 import com.travel.guide.entity.Favorite;
 import com.travel.guide.service.FavoriteService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -21,6 +23,8 @@ import java.util.Set;
 @RestController
 @RequestMapping("/api/favorites")
 public class FavoriteController {
+
+    private static final Logger log = LoggerFactory.getLogger(FavoriteController.class);
 
     private static final Set<String> ALLOWED_TARGET_TYPES = Set.of("spot", "guide", "route");
 
@@ -66,6 +70,7 @@ public class FavoriteController {
         String targetType = normalizeTargetType(favorite.getTargetType());
         Favorite existingFavorite = getFavorite(favorite.getUserId(), favorite.getTargetId(), targetType);
         if (existingFavorite != null) {
+            log.info("重复收藏，返回已有记录：userId={}, targetType={}, targetId={}", favorite.getUserId(), targetType, favorite.getTargetId());
             return Result.success(existingFavorite);
         }
 
@@ -73,12 +78,16 @@ public class FavoriteController {
         favorite.setTargetType(targetType);
         try {
             favoriteService.save(favorite);
+            log.info("新增收藏成功：userId={}, targetType={}, targetId={}", favorite.getUserId(), targetType, favorite.getTargetId());
             return Result.success(favorite);
         } catch (DuplicateKeyException exception) {
             existingFavorite = getFavorite(favorite.getUserId(), favorite.getTargetId(), targetType);
             if (existingFavorite != null) {
+                log.info("重复收藏，返回已有记录：userId={}, targetType={}, targetId={}", favorite.getUserId(), targetType, favorite.getTargetId());
                 return Result.success(existingFavorite);
             }
+            log.warn("新增收藏失败：userId={}, targetType={}, targetId={}, 原因=唯一索引冲突后未找到已有记录",
+                    favorite.getUserId(), targetType, favorite.getTargetId());
             return Result.fail("收藏失败，请稍后重试");
         }
     }
@@ -91,6 +100,8 @@ public class FavoriteController {
         }
 
         favoriteService.removeById(id);
+        log.info("根据收藏ID删除成功：favoriteId={}, userId={}, targetType={}, targetId={}",
+                id, favorite.getUserId(), favorite.getTargetType(), favorite.getTargetId());
         return Result.success();
     }
 
@@ -111,6 +122,7 @@ public class FavoriteController {
         }
 
         favoriteService.removeById(favorite.getId());
+        log.info("取消收藏成功：userId={}, targetType={}, targetId={}", userId, normalizeTargetType(targetType), targetId);
         return Result.success();
     }
 

@@ -6,6 +6,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.travel.guide.common.Result;
 import com.travel.guide.entity.GuideArticle;
 import com.travel.guide.service.GuideArticleService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,6 +22,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/guides")
 public class GuideArticleController {
+
+    private static final Logger log = LoggerFactory.getLogger(GuideArticleController.class);
 
     private final GuideArticleService guideArticleService;
 
@@ -48,7 +52,9 @@ public class GuideArticleController {
                 .orderByAsc(GuideArticle::getSort)
                 .orderByDesc(GuideArticle::getId);
 
-        return Result.success(guideArticleService.page(new Page<>(page, size), queryWrapper));
+        Page<GuideArticle> result = guideArticleService.page(new Page<>(page, size), queryWrapper);
+        log.info("查询攻略列表成功：page={}, size={}, cityId={}, keyword={}, status={}", page, size, cityId, keyword, status);
+        return Result.success(result);
     }
 
     @GetMapping("/{id}")
@@ -64,6 +70,7 @@ public class GuideArticleController {
                 .setSql("view_count = COALESCE(view_count, 0) + 1");
         guideArticleService.update(updateWrapper);
 
+        log.info("查看攻略详情：guideId={}", id);
         return Result.success(guideArticleService.getById(id));
     }
 
