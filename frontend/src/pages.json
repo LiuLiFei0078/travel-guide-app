@@ -50,6 +50,30 @@
       }
     },
     {
+      "path": "pages/note/list",
+      "style": {
+        "navigationBarTitleText": "用户游记"
+      }
+    },
+    {
+      "path": "pages/note/detail",
+      "style": {
+        "navigationBarTitleText": "游记详情"
+      }
+    },
+    {
+      "path": "pages/note/form",
+      "style": {
+        "navigationBarTitleText": "发布游记"
+      }
+    },
+    {
+      "path": "pages/note/my",
+      "style": {
+        "navigationBarTitleText": "我的游记"
+      }
+    },
+    {
       "path": "pages/route/list",
       "style": {
         "navigationBarTitleText": "推荐路线"
@@ -161,6 +185,12 @@
       "path": "pages/admin/route-detail-form",
       "style": {
         "navigationBarTitleText": "编辑路线明细"
+      }
+    },
+    {
+      "path": "pages/admin/user-note-list",
+      "style": {
+        "navigationBarTitleText": "用户游记审核"
       }
     },
     {

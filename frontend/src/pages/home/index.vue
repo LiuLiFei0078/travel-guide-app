@@ -32,6 +32,14 @@
         <view class="planner-action">开始</view>
       </view>
 
+      <view class="planner-entry card" @click="goPage('/pages/note/list')">
+        <view>
+          <view class="planner-title">用户游记</view>
+          <view class="planner-desc">查看旅行者分享的真实攻略与游记</view>
+        </view>
+        <view class="planner-action">查看</view>
+      </view>
+
       <SectionTitle title="热门城市" more-text="更多" @more="goPage('/pages/city/list')" />
       <view v-if="hotCities.length" class="city-grid">
         <view v-for="city in hotCities" :key="city.id" class="city-card" @click="goPage(`/pages/city/detail?id=${city.id}`)">

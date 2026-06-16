@@ -39,7 +39,10 @@ import { getCityList } from '../../api/city'
 import { getSpotList } from '../../api/spot'
 import { getGuideList } from '../../api/guide'
 import { getRouteList } from '../../api/route'
+import { getAdminUserNoteList } from '../../api/userNote'
 import { getResultTotal } from '../../utils/admin'
+import { requireAdmin } from '../../utils/adminAuth'
+import { getCurrentUserId } from '../../utils/auth'
 import AdminPageHeader from '../../components/AdminPageHeader.vue'
 
 export default {
@@ -52,18 +55,23 @@ export default {
         { key: 'city', label: '城市', value: '-', icon: '🌆' },
         { key: 'spot', label: '景点', value: '-', icon: '🏞️' },
         { key: 'guide', label: '攻略', value: '-', icon: '📝' },
-        { key: 'route', label: '路线', value: '-', icon: '🗺️' }
+        { key: 'route', label: '路线', value: '-', icon: '🗺️' },
+        { key: 'note', label: '游记', value: '-', icon: '✍️' }
       ],
       menus: [
         { title: 'Banner 管理', desc: '维护首页轮播图和跳转目标', url: '/pages/admin/banner-list', icon: '📷' },
         { title: '城市管理', desc: '维护城市基础内容', url: '/pages/admin/city-list', icon: '🌆' },
         { title: '景点管理', desc: '维护景点、票价和游玩提示', url: '/pages/admin/spot-list', icon: '🏞️' },
         { title: '攻略管理', desc: '维护攻略文章内容', url: '/pages/admin/guide-list', icon: '📝' },
-        { title: '路线管理', desc: '维护路线和路线明细入口', url: '/pages/admin/route-list', icon: '🗺️' }
+        { title: '路线管理', desc: '维护路线和路线明细入口', url: '/pages/admin/route-list', icon: '🗺️' },
+        { title: '用户游记审核', desc: '审核用户发布的旅行攻略与游记', url: '/pages/admin/user-note-list', icon: '✍️' }
       ]
     }
   },
   onShow() {
+    if (!requireAdmin()) {
+      return
+    }
     this.loadOverview()
   },
   methods: {
@@ -74,7 +82,8 @@ export default {
         getCityList({ page: 1, size: 1 }).catch(() => ({})),
         getSpotList({ page: 1, size: 1 }).catch(() => ({})),
         getGuideList({ page: 1, size: 1 }).catch(() => ({})),
-        getRouteList({ page: 1, size: 1 }).catch(() => ({}))
+        getRouteList({ page: 1, size: 1 }).catch(() => ({})),
+        getAdminUserNoteList({ adminUserId: getCurrentUserId(), page: 1, size: 1 }).catch(() => ({}))
       ]
       const results = await Promise.all(promises)
       this.overviewData = this.overviewData.map((item, index) => ({
@@ -115,7 +124,7 @@ export default {
 
 .overview-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12rpx;
   margin-bottom: 16rpx;
 }

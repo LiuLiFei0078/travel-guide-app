@@ -25,6 +25,11 @@ export function isLogin() {
   return getCurrentUserId() !== null
 }
 
+export function isAdmin() {
+  const user = getCurrentUser()
+  return !!user && user.role === 'admin'
+}
+
 export function clearCurrentUser() {
   uni.removeStorageSync(USER_STORAGE_KEY)
 }

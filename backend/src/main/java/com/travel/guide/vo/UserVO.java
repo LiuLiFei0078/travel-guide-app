@@ -17,6 +17,8 @@ public class UserVO {
 
     private String phone;
 
+    private String role;
+
     private Integer status;
 
     private LocalDateTime createdTime;

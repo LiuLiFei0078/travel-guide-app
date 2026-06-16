@@ -1,0 +1,20 @@
+CREATE TABLE IF NOT EXISTS user_travel_note (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '主键ID',
+    user_id BIGINT NOT NULL COMMENT '发布用户ID',
+    city_id BIGINT DEFAULT NULL COMMENT '城市ID',
+    title VARCHAR(100) NOT NULL COMMENT '标题',
+    cover_image VARCHAR(255) DEFAULT NULL COMMENT '封面图',
+    summary VARCHAR(500) DEFAULT NULL COMMENT '摘要',
+    content TEXT NOT NULL COMMENT '正文内容',
+    tags VARCHAR(255) DEFAULT NULL COMMENT '标签，逗号分隔',
+    status TINYINT DEFAULT 0 COMMENT '状态：0待审核，1已发布，2已驳回',
+    reject_reason VARCHAR(255) DEFAULT NULL COMMENT '驳回原因',
+    view_count INT DEFAULT 0 COMMENT '浏览量',
+    sort INT DEFAULT 0 COMMENT '排序',
+    created_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    updated_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    INDEX idx_user_id (user_id),
+    INDEX idx_city_id (city_id),
+    INDEX idx_status (status),
+    INDEX idx_created_time (created_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户游记/用户发布攻略表';

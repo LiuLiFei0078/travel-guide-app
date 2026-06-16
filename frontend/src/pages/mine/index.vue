@@ -25,10 +25,19 @@
       </view>
     </view>
 
-    <view class="card admin-entry-card">
+    <view v-if="canManage" class="card admin-entry-card">
       <view class="sub-title">管理后台</view>
-      <view class="muted admin-tip">当前为本地开发管理入口，生产环境需要增加管理员权限控制。</view>
+      <view class="muted admin-tip">管理员可维护内容并审核用户游记。</view>
       <button class="primary-btn admin-btn" @click="goAdmin">进入管理后台</button>
+    </view>
+
+    <view class="card note-entry-card">
+      <view class="sub-title">我的游记</view>
+      <view class="muted admin-tip">发布旅行故事，查看审核状态并管理自己的游记。</view>
+      <view class="note-action-row">
+        <button class="primary-btn note-btn" @click="goNoteForm">发布游记</button>
+        <button class="outline-btn note-btn" @click="goMyNotes">我的游记</button>
+      </view>
     </view>
 
     <SectionTitle title="我的收藏" />
@@ -51,7 +60,7 @@ import { getFavorites } from '../../api/favorite'
 import EmptyState from '../../components/EmptyState.vue'
 import LoadingState from '../../components/LoadingState.vue'
 import SectionTitle from '../../components/SectionTitle.vue'
-import { clearCurrentUser, getCurrentUser } from '../../utils/auth'
+import { clearCurrentUser, getCurrentUser, isAdmin } from '../../utils/auth'
 
 export default {
   components: {
@@ -69,6 +78,9 @@ export default {
   computed: {
     avatarText() {
       return (this.currentUser?.nickname || this.currentUser?.username || '旅').slice(0, 1)
+    },
+    canManage() {
+      return isAdmin()
     }
   },
   onShow() {
@@ -116,6 +128,26 @@ export default {
     goAdmin() {
       uni.navigateTo({
         url: '/pages/admin/index'
+      })
+    },
+    goNoteForm() {
+      if (!this.currentUser) {
+        uni.showToast({ title: '请先登录', icon: 'none' })
+        uni.navigateTo({ url: '/pages/user/login' })
+        return
+      }
+      uni.navigateTo({
+        url: '/pages/note/form'
+      })
+    },
+    goMyNotes() {
+      if (!this.currentUser) {
+        uni.showToast({ title: '请先登录', icon: 'none' })
+        uni.navigateTo({ url: '/pages/user/login' })
+        return
+      }
+      uni.navigateTo({
+        url: '/pages/note/my'
       })
     },
     logout() {
@@ -187,11 +219,26 @@ export default {
   margin-top: 24rpx;
 }
 
+.note-entry-card {
+  margin-top: 24rpx;
+}
+
 .admin-tip {
   margin-top: 10rpx;
 }
 
 .admin-btn {
   margin-top: 18rpx;
+}
+
+.note-action-row {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 18rpx;
+}
+
+.note-btn {
+  flex: 1;
+  margin: 0;
 }
 </style>

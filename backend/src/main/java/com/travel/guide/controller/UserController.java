@@ -44,6 +44,7 @@ public class UserController {
 
         user.setId(null);
         user.setUsername(username);
+        user.setRole("user");
         if (!StringUtils.hasText(user.getNickname())) {
             user.setNickname(username);
         }
@@ -151,6 +152,7 @@ public class UserController {
         userVO.setNickname(user.getNickname());
         userVO.setAvatar(user.getAvatar());
         userVO.setPhone(user.getPhone());
+        userVO.setRole(StringUtils.hasText(user.getRole()) ? user.getRole() : "user");
         userVO.setStatus(user.getStatus());
         userVO.setCreatedTime(user.getCreatedTime());
         userVO.setUpdatedTime(user.getUpdatedTime());
