@@ -8,7 +8,7 @@
 
     <view class="card form-card">
       <view class="field">
-        <text class="field-label">目的城市</text>
+        <text class="field-label">城市范围</text>
         <picker mode="selector" :range="cityOptions" range-key="name" :value="cityIndex" @change="onCityChange">
           <view class="picker-box">{{ selectedCityName || '请选择城市' }}</view>
         </picker>
@@ -16,9 +16,20 @@
       </view>
 
       <view v-if="selectedCity && selectedCity.isUnlimited" class="field">
-        <text class="field-label">意向地点</text>
-        <textarea v-model="placeKeywords" class="textarea" placeholder="请输入想去的地点，多个地点用空格、逗号或顿号分隔，如：桃花源旅游区 柳叶湖旅游度假区 常德河街" />
-        <text class="field-tip">不限城市时将使用 AI 开放式规划，需要提供意向地点。</text>
+        <text class="field-label">限定城市名（可选）</text>
+        <input v-model="manualCityName" class="input" placeholder="例如：常德。留空则全国搜索" />
+        <text class="field-helper">不填则全国搜索，填写后只在该城市附近搜索</text>
+      </view>
+
+      <view v-if="selectedCity && !selectedCity.isUnlimited" class="field">
+        <text class="field-label">当前城市</text>
+        <view class="picker-box">{{ selectedCityName }}</view>
+      </view>
+
+      <view class="field">
+        <text class="field-label">想去的地点 <text class="required">*</text></text>
+        <textarea v-model="placeKeywords" class="textarea" placeholder="例如：桃花源旅游区、柳叶湖旅游度假区、常德河街" />
+        <text class="field-helper">支持空格、逗号、顿号、换行分隔多个地点</text>
       </view>
 
       <view class="field">
@@ -51,7 +62,7 @@
       </view>
 
       <button class="primary-btn generate-btn" :disabled="generating" @click="generate">
-        {{ generating ? '生成中...' : '生成智能行程' }}
+        {{ generating ? '生成中...' : generateButtonLabel }}
       </button>
     </view>
 
@@ -166,7 +177,8 @@ export default {
       saving: false,
       savedPlanId: null,
       plan: null,
-      placeKeywords: ''
+      placeKeywords: '',
+      manualCityName: ''
     }
   },
   computed: {
@@ -179,10 +191,11 @@ export default {
     selectedCityName() {
       return this.selectedCity ? this.selectedCity.name : ''
     },
-    selectedCityNameForApi() {
-      if (!this.selectedCity) return ''
-      if (this.selectedCity.isUnlimited) return ''
-      return this.selectedCity.name || ''
+    useOpenAiPlan() {
+      return !!this.placeKeywords.trim()
+    },
+    generateButtonLabel() {
+      return this.useOpenAiPlan ? '生成 AI 路线' : '生成智能行程'
     },
     days() {
       return this.dayOptions[this.dayIndex] || 2
@@ -246,15 +259,15 @@ export default {
     },
     validateForm() {
       if (!this.selectedCity) {
-        uni.showToast({ title: '请选择城市', icon: 'none' })
+        uni.showToast({ title: '请选择城市范围', icon: 'none' })
         return false
       }
-      if (this.selectedCity.isUnlimited && !this.placeKeywords.trim()) {
-        uni.showToast({ title: '不限城市时请输入意向地点', icon: 'none' })
+      if (this.useOpenAiPlan && !this.placeKeywords.trim()) {
+        uni.showToast({ title: '请输入想去的地点', icon: 'none' })
         return false
       }
       if (!this.days || this.days < 1 || this.days > 7) {
-        uni.showToast({ title: '旅行天数必须为 1 到 7 天', icon: 'none' })
+        uni.showToast({ title: '请选择游玩天数', icon: 'none' })
         return false
       }
       return true
@@ -267,14 +280,15 @@ export default {
       this.generating = true
       try {
         let plan
-        if (this.selectedCity.isUnlimited) {
+        if (this.useOpenAiPlan) {
+          const cityName = this.selectedCity.isUnlimited
+            ? (this.manualCityName ? this.manualCityName.trim() : '')
+            : this.selectedCityName
           plan = await generateOpenTripPlan({
             userId: getCurrentUserId(),
-            cityName: '',
+            cityName,
             days: this.days,
-            placeKeywords: this.placeKeywords
-              ? this.placeKeywords.split(/[\s,，、;；\n/|]+/).filter(Boolean)
-              : [],
+            placeKeywords: [this.placeKeywords.trim()],
             preferences: this.selectedPreferences.length ? this.selectedPreferences : ['classic'],
             pace: this.selectedPace.value || 'normal',
             preferredTransportModes: ['driving', 'transit', 'walking']
@@ -512,6 +526,40 @@ export default {
   margin-top: 10rpx;
   color: #b05a36;
   font-size: 24rpx;
+}
+
+.field-helper {
+  display: block;
+  margin-top: 8rpx;
+  color: #9aa4b0;
+  font-size: 22rpx;
+}
+
+.required {
+  color: #e05555;
+  font-size: 28rpx;
+}
+
+.input {
+  min-height: 76rpx;
+  padding: 20rpx 22rpx;
+  border-radius: 14rpx;
+  color: #20242c;
+  background: #f6f7fb;
+  font-size: 27rpx;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.textarea {
+  min-height: 140rpx;
+  padding: 20rpx 22rpx;
+  border-radius: 14rpx;
+  color: #20242c;
+  background: #f6f7fb;
+  font-size: 27rpx;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .picker-box {
