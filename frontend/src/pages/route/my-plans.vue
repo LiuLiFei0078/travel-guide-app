@@ -57,7 +57,7 @@ export default {
   },
   methods: {
     async loadPlans() {
-      if (!this.currentUser) {
+      if (!this.currentUser || this.currentUser.id == null) {
         this.plans = []
         this.loading = false
         return
@@ -87,6 +87,10 @@ export default {
       })
     },
     confirmDelete(plan) {
+      if (!this.currentUser || this.currentUser.id == null) {
+        uni.showToast({ title: '请先登录', icon: 'none' })
+        return
+      }
       uni.showModal({
         title: '删除路线',
         content: `确定删除"${plan.title}"吗？`,

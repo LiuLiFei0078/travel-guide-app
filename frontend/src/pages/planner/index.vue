@@ -311,11 +311,13 @@ export default {
     },
     async saveToMyRoutes() {
       const user = getCurrentUser()
-      if (!user) {
+      if (!user || user.id == null) {
         uni.showToast({ title: '请先登录', icon: 'none' })
+        uni.navigateTo({ url: '/pages/user/login' })
         return
       }
       if (!this.plan) {
+        uni.showToast({ title: '请先生成行程', icon: 'none' })
         return
       }
       this.saving = true

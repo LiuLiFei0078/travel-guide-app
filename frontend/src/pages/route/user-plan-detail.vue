@@ -138,9 +138,16 @@ export default {
   },
   methods: {
     async loadDetail(id) {
+      if (!id) {
+        uni.showToast({ title: '路线ID不能为空', icon: 'none' })
+        this.loading = false
+        return
+      }
       const user = getCurrentUser()
-      if (!user) {
-        uni.showToast({ title: '请先登录', icon: 'none' })
+      if (!user || user.id == null) {
+        uni.showToast({ title: '请先登录后查看路线详情', icon: 'none' })
+        uni.navigateTo({ url: '/pages/user/login' })
+        this.loading = false
         return
       }
       this.loading = true
