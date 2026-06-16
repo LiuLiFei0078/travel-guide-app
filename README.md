@@ -191,7 +191,7 @@ mvn spring-boot:run
 - DeepSeek Key 从环境变量 `AI_API_KEY` 读取，高德 Web 服务 Key 从 `AMAP_WEB_SERVICE_KEY` 读取
 - 用户输入多个地点时，只使用高德返回的真实 POI，不编造经纬度或 amapPoiId
 - 未配置高德 Key 时，如果只提供 `placeKeywords` 而无 `selectedPois`，会返回明确失败信息
-- 当前版本只生成路线，不实现路线保存（阶段 2 不含 Admin AI 生成和我的路线保存）
+- 当前版本支持 AI 生成路线、Admin 官方路线保存和用户端 AI 路线收藏功能
 
 ## Admin AI 官方路线保存
 
