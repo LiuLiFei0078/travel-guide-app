@@ -6,6 +6,7 @@ import com.travel.guide.service.AmapService;
 import com.travel.guide.vo.AmapGeoVO;
 import com.travel.guide.vo.AmapPoiVO;
 import com.travel.guide.vo.AmapRouteVO;
+import com.travel.guide.vo.AmapTipVO;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -51,6 +52,19 @@ public class AmapController {
         try {
             AmapRouteVO routeVO = amapService.planRoute(request);
             return Result.success(routeVO);
+        } catch (IllegalArgumentException ex) {
+            return Result.fail(ex.getMessage());
+        } catch (IllegalStateException ex) {
+            return Result.fail(ex.getMessage());
+        }
+    }
+
+    @GetMapping("/tips")
+    public Result<List<AmapTipVO>> searchTips(@RequestParam String keyword,
+                                               @RequestParam(required = false) String city) {
+        try {
+            List<AmapTipVO> tips = amapService.searchTips(keyword, city);
+            return Result.success(tips);
         } catch (IllegalArgumentException ex) {
             return Result.fail(ex.getMessage());
         } catch (IllegalStateException ex) {

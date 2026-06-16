@@ -21,3 +21,10 @@ export function planAmapRoute(data) {
     data
   })
 }
+
+export function searchAmapTips(params) {
+  return request({
+    url: '/api/amap/tips',
+    params
+  })
+}

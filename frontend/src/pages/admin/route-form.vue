@@ -52,10 +52,31 @@
       <text class="field-helper search-tip">建议一次搜索 3-8 个地点；地点较多时请分批搜索，避免高德接口限流。</text>
       <text v-if="!cleanCityName" class="field-helper search-tip city-warn">当前为全国搜索，结果可能较多，建议填写城市名缩小范围。</text>
 
-      <view v-if="selectedCityIsUnlimited" class="field">
-        <view class="label">手动输入城市名</view>
-        <input v-model="manualCityName" class="input" placeholder="如：常德、长沙（用于限定搜索范围）" />
-        <text class="field-tip">不限城市时可选填，用于限定高德搜索范围。</text>
+      <view class="field">
+        <view class="label">高德搜索城市</view>
+        <view class="search-city-row">
+          <input
+            v-model="aiSearchCityName"
+            class="input search-city-input"
+            placeholder="例如：常德。留空则全国搜索"
+            @input="onAiSearchCityInput"
+            @focus="onAiSearchCityFocus"
+            @blur="onAiSearchCityBlur"
+          />
+          <button class="outline-btn small-btn" @click="useBelongingCity">使用所属城市</button>
+        </view>
+        <text class="field-helper">只影响高德搜索范围，不影响路线所属城市。输入城市名可自动补全。</text>
+        <view v-if="tipSuggestions.length && showTipList" class="tip-list">
+          <view
+            v-for="(tip, idx) in tipSuggestions"
+            :key="idx"
+            class="tip-item"
+            @mousedown.prevent="selectTipSuggestion(tip)"
+          >
+            <view class="tip-name">{{ tip.name }}</view>
+            <view class="tip-district">{{ tip.district || tip.address }}</view>
+          </view>
+        </view>
       </view>
 
       <view class="field">
@@ -184,7 +205,7 @@
 import { getCityList } from '../../api/city'
 import { createRoute, getRouteDetail, updateRoute, saveOfficialRouteFromAi } from '../../api/route'
 import { generateOpenTripPlan } from '../../api/tripPlanner'
-import { searchAmapPois } from '../../api/amap'
+import { searchAmapPois, searchAmapTips } from '../../api/amap'
 import { fillDemoImage, normalizeNumber, showError } from '../../utils/admin'
 import { getCurrentUser, isAdmin } from '../../utils/auth'
 import AmapPoiPicker from '../../components/AmapPoiPicker.vue'
@@ -206,6 +227,10 @@ export default {
       aiExtraRequirement: '',
       aiTransportModes: ['driving', 'transit', 'walking'],
       manualCityName: '',
+      aiSearchCityName: '',
+      tipSuggestions: [],
+      tipTimer: null,
+      showTipList: false,
       placeKeywordsText: '',
       batchSearching: false,
       batchCandidates: [],
@@ -249,11 +274,7 @@ export default {
       return `${city.name}（ID ${city.id}）`
     },
     cleanCityName() {
-      const city = this.cityOptions[this.cityIndex]
-      if (!city || city.isUnlimited) {
-        return this.manualCityName ? this.manualCityName.trim() : ''
-      }
-      return city.name || ''
+      return this.aiSearchCityName ? this.aiSearchCityName.trim() : ''
     },
     selectedCityIsUnlimited() {
       const city = this.cityOptions[this.cityIndex]
@@ -314,6 +335,58 @@ export default {
       } else {
         this.aiTransportModes.push(val)
       }
+    },
+    onAiSearchCityInput() {
+      if (this.tipTimer) {
+        clearTimeout(this.tipTimer)
+      }
+      const val = this.aiSearchCityName.trim()
+      if (!val) {
+        this.tipSuggestions = []
+        this.showTipList = false
+        return
+      }
+      this.tipTimer = setTimeout(async () => {
+        try {
+          const tips = await searchAmapTips({ keyword: val })
+          this.tipSuggestions = (tips && tips.length) ? tips.slice(0, 6) : []
+          this.showTipList = this.tipSuggestions.length > 0
+        } catch (e) {
+          console.warn('高德输入提示失败', e)
+          this.tipSuggestions = []
+          this.showTipList = false
+        }
+      }, 300)
+    },
+    onAiSearchCityFocus() {
+      if (this.tipSuggestions.length) {
+        this.showTipList = true
+      }
+    },
+    onAiSearchCityBlur() {
+      setTimeout(() => {
+        this.showTipList = false
+      }, 200)
+    },
+    selectTipSuggestion(tip) {
+      this.aiSearchCityName = tip.name || ''
+      this.tipSuggestions = []
+      this.showTipList = false
+    },
+    useBelongingCity() {
+      const city = this.cityOptions[this.cityIndex]
+      if (!city || city.isUnlimited) {
+        uni.showToast({ title: '请先在上方选择所属城市', icon: 'none' })
+        return
+      }
+      const name = city.name || ''
+      if (name === '测试') {
+        uni.showToast({ title: '测试城市不能作为高德搜索城市，请手动输入真实城市名', icon: 'none' })
+        return
+      }
+      this.aiSearchCityName = name
+      this.tipSuggestions = []
+      this.showTipList = false
     },
     splitPlaceKeywords() {
       const text = this.placeKeywordsText || ''
@@ -749,6 +822,58 @@ export default {
 
 .city-warn {
   color: #b05a36;
+}
+
+.search-city-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.search-city-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.search-city-row .small-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.tip-list {
+  position: relative;
+  margin-top: 8rpx;
+  border: 1rpx solid #e4e9f0;
+  border-radius: 12rpx;
+  background: #ffffff;
+  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+  max-height: 360rpx;
+}
+
+.tip-item {
+  padding: 18rpx 22rpx;
+  border-bottom: 1rpx solid #f0f2f5;
+}
+
+.tip-item:last-child {
+  border-bottom: none;
+}
+
+.tip-item:active {
+  background: #f0f7f4;
+}
+
+.tip-name {
+  color: #151922;
+  font-size: 26rpx;
+  font-weight: 700;
+}
+
+.tip-district {
+  margin-top: 4rpx;
+  color: #7d8794;
+  font-size: 22rpx;
 }
 
 .batch-results {

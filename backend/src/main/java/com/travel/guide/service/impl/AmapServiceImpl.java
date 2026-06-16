@@ -8,6 +8,7 @@ import com.travel.guide.service.AmapService;
 import com.travel.guide.vo.AmapGeoVO;
 import com.travel.guide.vo.AmapPoiVO;
 import com.travel.guide.vo.AmapRouteVO;
+import com.travel.guide.vo.AmapTipVO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -164,6 +165,41 @@ public class AmapServiceImpl implements AmapService {
         }
     }
 
+    @Override
+    public List<AmapTipVO> searchTips(String keyword, String city) {
+        if (!StringUtils.hasText(keyword)) {
+            throw new IllegalArgumentException("搜索关键词不能为空");
+        }
+        if (!isAmapEnabled()) {
+            log.info("高德 Web 服务未启用，跳过调用");
+            throw new IllegalStateException("未配置高德 Web 服务 Key");
+        }
+
+        log.info("高德输入提示：keyword={}, city={}", keyword, city);
+
+        try {
+            String url = buildTipsUrl(keyword, city);
+            String responseBody = executeGetRequest(url);
+            JsonNode root = OBJECT_MAPPER.readTree(responseBody);
+
+            String status = root.path("status").asText();
+            if (!"1".equals(status)) {
+                String info = root.path("info").asText();
+                log.warn("高德输入提示失败：status={}, info={}", status, info);
+                throw new IllegalStateException(buildAmapErrorMessage(info));
+            }
+
+            List<AmapTipVO> tips = parseTips(root.path("tips"));
+            log.info("高德输入提示成功：返回数量={}", tips.size());
+            return tips;
+        } catch (IllegalStateException | IllegalArgumentException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            log.error("高德输入提示异常：原因={}", sanitizeExceptionMessage(ex));
+            throw new IllegalStateException("高德输入提示异常：" + sanitizeExceptionMessage(ex));
+        }
+    }
+
     private boolean isAmapEnabled() {
         return Boolean.TRUE.equals(amapProperties.getEnabled()) && StringUtils.hasText(amapProperties.getWebServiceKey());
     }
@@ -245,6 +281,17 @@ public class AmapServiceImpl implements AmapService {
         return url.toString();
     }
 
+    private String buildTipsUrl(String keyword, String city) {
+        StringBuilder url = new StringBuilder(getBaseUrl())
+                .append("/v3/assistant/inputtips?key=").append(amapProperties.getWebServiceKey())
+                .append("&keywords=").append(encodeUrl(keyword))
+                .append("&output=JSON");
+        if (StringUtils.hasText(city)) {
+            url.append("&city=").append(encodeUrl(city));
+        }
+        return url.toString();
+    }
+
     private String getBaseUrl() {
         String baseUrl = amapProperties.getBaseUrl();
         while (baseUrl.endsWith("/")) {
@@ -300,6 +347,25 @@ public class AmapServiceImpl implements AmapService {
         }
 
         return pois;
+    }
+
+    private List<AmapTipVO> parseTips(JsonNode tipsNode) {
+        List<AmapTipVO> tips = new ArrayList<>();
+        if (!tipsNode.isArray()) {
+            return tips;
+        }
+
+        for (JsonNode tipNode : tipsNode) {
+            AmapTipVO tipVO = new AmapTipVO();
+            tipVO.setName(tipNode.path("name").asText());
+            tipVO.setDistrict(tipNode.path("district").asText());
+            tipVO.setAdcode(tipNode.path("adcode").asText());
+            tipVO.setAddress(tipNode.path("address").asText());
+            tipVO.setLocation(tipNode.path("location").asText());
+            tips.add(tipVO);
+        }
+
+        return tips;
     }
 
     private AmapGeoVO parseGeoCode(JsonNode geocodeNode) {
