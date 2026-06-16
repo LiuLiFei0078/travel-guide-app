@@ -139,12 +139,14 @@ export default {
   methods: {
     async loadDetail(id) {
       if (!id) {
+        console.warn('[AI路线详情] 路线ID为空，已阻止请求')
         uni.showToast({ title: '路线ID不能为空', icon: 'none' })
         this.loading = false
         return
       }
       const userId = getCurrentUserId()
       if (!userId) {
+        console.warn('[AI路线详情] 当前用户ID为空，已阻止请求')
         uni.showToast({ title: '请先登录后查看路线详情', icon: 'none' })
         uni.navigateTo({ url: '/pages/user/login' })
         this.loading = false

@@ -1,6 +1,7 @@
 package com.travel.guide.exception;
 
 import com.travel.guide.common.Result;
+import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -27,10 +28,15 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)
-    public Result<Void> handleMissingServletRequestParameterException(MissingServletRequestParameterException exception) {
+    public Result<Void> handleMissingServletRequestParameterException(
+            MissingServletRequestParameterException exception,
+            HttpServletRequest request) {
         String paramName = exception.getParameterName();
         String message = "缺少必要参数：" + paramName;
-        log.warn("请求参数缺失：{}", paramName);
+        String method = request.getMethod();
+        String uri = request.getRequestURI();
+        String query = request.getQueryString();
+        log.warn("请求参数缺失：param={}, method={}, uri={}, query={}", paramName, method, uri, query);
         return Result.fail(400, message);
     }
 

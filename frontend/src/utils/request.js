@@ -14,14 +14,18 @@ export function request(options = {}) {
     url,
     method = 'GET',
     data = {},
+    params = {},
     header = {}
   } = options
+
+  const isQueryMethod = method === 'GET' || method === 'DELETE'
+  const requestData = isQueryMethod ? { ...data, ...params } : data
 
   return new Promise((resolve, reject) => {
     uni.request({
       url: `${BASE_URL}${url}`,
       method,
-      data,
+      data: requestData,
       header,
       success: (response) => {
         const body = response.data || {}

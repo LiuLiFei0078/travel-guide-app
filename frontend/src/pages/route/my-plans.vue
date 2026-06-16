@@ -59,6 +59,7 @@ export default {
     async loadPlans() {
       const userId = getCurrentUserId()
       if (!userId) {
+        console.warn('[AI路线] 当前用户ID为空，已阻止请求')
         this.plans = []
         this.loading = false
         return
