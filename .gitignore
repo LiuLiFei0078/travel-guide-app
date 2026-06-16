@@ -13,3 +13,4 @@ project.private.config.json
 .env.*.local
 frontend/.env.local
 frontend/.env.*.local
+docs/tasks/
