@@ -48,17 +48,57 @@
 
     <view class="card ai-section">
       <view class="sub-title">AI 生成官方路线</view>
-      <view class="muted ai-tip">选择多个高德 POI 地点，由 AI 自动规划天数、站点顺序、交通方式和打卡建议。</view>
-
-      <view class="field">
-        <view class="label">选择地点</view>
-        <AmapPoiPicker v-model="aiSelectedPois" mode="multiple" :city="cleanCityName" />
-      </view>
+      <view class="muted ai-tip">输入想去的地点，搜索高德 POI 并选择，由 AI 自动规划天数、站点顺序和交通方式。</view>
 
       <view v-if="selectedCityIsUnlimited" class="field">
         <view class="label">手动输入城市名</view>
-        <input v-model="manualCityName" class="input" placeholder="如：常德、长沙（用于高德 POI 搜索范围）" />
+        <input v-model="manualCityName" class="input" placeholder="如：常德、长沙（用于限定搜索范围）" />
         <text class="field-tip">不限城市时可选填，用于限定高德搜索范围。</text>
+      </view>
+
+      <view class="field">
+        <view class="label">想去的地点 <text class="required">*</text></view>
+        <textarea v-model="placeKeywordsText" class="textarea" placeholder="例如：桃花源旅游区、柳叶湖旅游度假区、常德河街" />
+        <text class="field-helper">支持空格、逗号、顿号、换行分隔多个地点</text>
+      </view>
+
+      <button class="primary-btn block-btn" :disabled="batchSearching" @click="batchSearchPlaces">
+        {{ batchSearching ? '搜索中...' : '搜索地点' }}
+      </button>
+
+      <view v-if="batchErrorMsg" class="error-tip">{{ batchErrorMsg }}</view>
+
+      <LoadingState v-if="batchSearching" />
+
+      <view v-if="batchCandidates.length" class="batch-results">
+        <view class="sub-title">搜索结果（{{ batchCandidates.length }}）</view>
+        <view
+          v-for="poi in batchCandidates"
+          :key="poi.amapPoiId"
+          class="poi-item"
+          :class="{ selected: isBatchPoiSelected(poi) }"
+          @click="toggleBatchPoi(poi)"
+        >
+          <view class="poi-name">{{ poi.name }}</view>
+          <view class="poi-address">{{ poi.address }}</view>
+          <view v-if="poi.longitude && poi.latitude" class="poi-coord">经纬度: {{ poi.longitude }}, {{ poi.latitude }}</view>
+        </view>
+      </view>
+
+      <EmptyState v-if="batchSearched && !batchCandidates.length && !batchSearching" text="未找到相关地点" />
+
+      <view v-if="aiSelectedPois && aiSelectedPois.length" class="selected-panel">
+        <view class="selected-header">
+          <text class="selected-title">已选地点（{{ aiSelectedPois.length }}）</text>
+          <button class="outline-btn small-btn" @click="clearAllSelected">清空</button>
+        </view>
+        <view v-for="(poi, idx) in aiSelectedPois" :key="idx" class="selected-item">
+          <view class="selected-info">
+            <view class="selected-name">{{ poi.name }}</view>
+            <view class="selected-addr">{{ poi.address }}</view>
+          </view>
+          <button class="outline-btn remove-btn" @click="removeSelectedPoi(idx)">移除</button>
+        </view>
       </view>
 
       <view v-if="aiSelectedPois && aiSelectedPois.length" class="field-grid">
@@ -99,10 +139,10 @@
       <button
         v-if="aiSelectedPois && aiSelectedPois.length"
         class="primary-btn block-btn"
-        :loading="aiGenerating"
+        :disabled="aiGenerating"
         @click="generateAiRoute"
       >
-        {{ aiGenerating ? 'AI 规划中...' : 'AI 规划官方路线' }}
+        {{ aiGenerating ? '生成中...' : '生成官方路线' }}
       </button>
 
       <view v-if="aiResult" class="ai-result-panel">
@@ -130,7 +170,7 @@
           </view>
         </view>
 
-        <button class="primary-btn block-btn save-ai-btn" :loading="aiSaving" @click="saveAiToOfficial">
+        <button class="primary-btn block-btn save-ai-btn" :disabled="aiSaving" @click="saveAiToOfficial">
           {{ aiSaving ? '保存中...' : '保存为官方路线' }}
         </button>
       </view>
@@ -142,14 +182,16 @@
 import { getCityList } from '../../api/city'
 import { createRoute, getRouteDetail, updateRoute, saveOfficialRouteFromAi } from '../../api/route'
 import { generateOpenTripPlan } from '../../api/tripPlanner'
+import { searchAmapPois } from '../../api/amap'
 import { fillDemoImage, normalizeNumber, showError } from '../../utils/admin'
 import { getCurrentUser, isAdmin } from '../../utils/auth'
 import AmapPoiPicker from '../../components/AmapPoiPicker.vue'
 import AdminPageHeader from '../../components/AdminPageHeader.vue'
 import LoadingState from '../../components/LoadingState.vue'
+import EmptyState from '../../components/EmptyState.vue'
 
 export default {
-  components: { AdminPageHeader, LoadingState, AmapPoiPicker },
+  components: { AdminPageHeader, LoadingState, AmapPoiPicker, EmptyState },
   data() {
     return {
       id: '',
@@ -162,6 +204,11 @@ export default {
       aiExtraRequirement: '',
       aiTransportModes: ['driving', 'transit', 'walking'],
       manualCityName: '',
+      placeKeywordsText: '',
+      batchSearching: false,
+      batchCandidates: [],
+      batchSearched: false,
+      batchErrorMsg: '',
       cityOptions: [],
       cityIndex: 0,
       preferenceIndex: 0,
@@ -265,6 +312,78 @@ export default {
         this.aiTransportModes.push(val)
       }
     },
+    splitPlaceKeywords() {
+      const text = this.placeKeywordsText || ''
+      return text
+        .split(/[,，、\n\s;；/|]+/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+    },
+    async batchSearchPlaces() {
+      const keywords = this.splitPlaceKeywords()
+      if (!keywords.length) {
+        this.batchErrorMsg = '请输入想去的地点'
+        return
+      }
+      this.batchSearching = true
+      this.batchSearched = true
+      this.batchCandidates = []
+      this.batchErrorMsg = ''
+      const city = this.cleanCityName || ''
+      const allResults = []
+      try {
+        for (const kw of keywords) {
+          try {
+            const result = await searchAmapPois({ keyword: kw, city })
+            if (result && result.length) {
+              allResults.push(...result)
+            }
+          } catch (e) {
+            console.error(`搜索 "${kw}" 失败`, e)
+          }
+        }
+        const seen = new Set()
+        this.batchCandidates = allResults.filter((poi) => {
+          const key = poi.amapPoiId || `${poi.name}_${poi.longitude}_${poi.latitude}`
+          if (seen.has(key)) return false
+          seen.add(key)
+          return true
+        })
+        if (!this.batchCandidates.length) {
+          this.batchErrorMsg = '未找到相关地点'
+        }
+      } catch (error) {
+        console.error('批量搜索失败', error)
+        this.batchErrorMsg = '高德 Web 服务未配置或搜索失败'
+      } finally {
+        this.batchSearching = false
+      }
+    },
+    isBatchPoiSelected(poi) {
+      const key = poi.amapPoiId || `${poi.name}_${poi.longitude}_${poi.latitude}`
+      return this.aiSelectedPois.some((s) => {
+        const sk = s.amapPoiId || `${s.name}_${s.longitude}_${s.latitude}`
+        return sk === key
+      })
+    },
+    toggleBatchPoi(poi) {
+      const key = poi.amapPoiId || `${poi.name}_${poi.longitude}_${poi.latitude}`
+      const idx = this.aiSelectedPois.findIndex((s) => {
+        const sk = s.amapPoiId || `${s.name}_${s.longitude}_${s.latitude}`
+        return sk === key
+      })
+      if (idx >= 0) {
+        this.aiSelectedPois.splice(idx, 1)
+      } else {
+        this.aiSelectedPois.push({ ...poi })
+      }
+    },
+    removeSelectedPoi(idx) {
+      this.aiSelectedPois.splice(idx, 1)
+    },
+    clearAllSelected() {
+      this.aiSelectedPois = []
+    },
     fillRandomImage() {
       this.form.coverImage = fillDemoImage(Date.now(), 800, 500)
     },
@@ -354,7 +473,12 @@ export default {
         return
       }
       if (!this.aiSelectedPois || !this.aiSelectedPois.length) {
-        uni.showToast({ title: '请先选择地点', icon: 'none' })
+        uni.showToast({ title: '请先搜索并选择地点', icon: 'none' })
+        return
+      }
+      const days = normalizeNumber(this.form.days, 0)
+      if (!days || days < 1) {
+        uni.showToast({ title: '请选择游玩天数', icon: 'none' })
         return
       }
       this.aiGenerating = true
@@ -364,7 +488,7 @@ export default {
         const result = await generateOpenTripPlan({
           userId: user.id,
           cityName: this.cleanCityName || '',
-          days: normalizeNumber(this.form.days, 2),
+          days: days,
           selectedPois: this.aiSelectedPois.map((poi) => ({
             amapPoiId: poi.amapPoiId || '',
             name: poi.name,
@@ -502,6 +626,122 @@ export default {
   display: block;
   margin-top: 10rpx;
   line-height: 1.4;
+}
+
+.field-helper {
+  display: block;
+  margin-top: 8rpx;
+  color: #9aa4b0;
+  font-size: 22rpx;
+}
+
+.field-tip {
+  display: block;
+  margin-top: 8rpx;
+  color: #b05a36;
+  font-size: 22rpx;
+}
+
+.error-tip {
+  margin-top: 16rpx;
+  padding: 16rpx;
+  border-radius: 12rpx;
+  color: #b75443;
+  background: #fef2f0;
+  font-size: 24rpx;
+}
+
+.batch-results {
+  margin-top: 20rpx;
+}
+
+.poi-item {
+  padding: 20rpx;
+  margin-bottom: 12rpx;
+  border: 1rpx solid #eef1f5;
+  border-radius: 14rpx;
+  background: #ffffff;
+}
+
+.poi-item.selected {
+  border-color: #1f7a6b;
+  background: #e7f3ee;
+}
+
+.poi-name {
+  color: #151922;
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+.poi-address {
+  margin-top: 6rpx;
+  color: #596575;
+  font-size: 24rpx;
+}
+
+.poi-coord {
+  margin-top: 6rpx;
+  color: #7d8794;
+  font-size: 20rpx;
+}
+
+.selected-panel {
+  margin-top: 24rpx;
+  padding: 20rpx;
+  border-radius: 14rpx;
+  background: #f6f7fb;
+}
+
+.selected-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12rpx;
+}
+
+.selected-title {
+  color: #151922;
+  font-size: 26rpx;
+  font-weight: 700;
+}
+
+.selected-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14rpx 0;
+  border-bottom: 1rpx solid #eef1f5;
+}
+
+.selected-item:last-child {
+  border-bottom: none;
+}
+
+.selected-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.selected-name {
+  color: #151922;
+  font-size: 26rpx;
+  font-weight: 700;
+}
+
+.selected-addr {
+  margin-top: 4rpx;
+  color: #596575;
+  font-size: 22rpx;
+}
+
+.remove-btn {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0 16rpx;
+  font-size: 20rpx;
+  border-color: #c26a5a;
+  color: #b75443;
 }
 
 .checkbox-group {
