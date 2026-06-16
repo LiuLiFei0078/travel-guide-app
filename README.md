@@ -32,6 +32,7 @@
 - 自动推荐当前城市相关攻略和路线
 - 后端配置 DeepSeek API Key 后，可调用 DeepSeek Chat Completions 生成更自然的行程文案和每日安排
 - 支持查看和清空最近一次本地规划结果
+- **支持开放式 AI 路线规划：用户可输入多个想去地点，由后端结合高德 POI 和 DeepSeek 生成个性化路线**
 
 ### 说明
 - 默认使用规则版智能规划，不配置 API Key 时不调用外部 AI 接口
@@ -156,6 +157,27 @@ mvn spring-boot:run
 ```
 
 不要把 `AMAP_WEB_SERVICE_KEY` 写入配置文件或提交到 Git。
+
+## 开放式 AI 路线规划
+
+后端提供开放式 AI 路线规划接口，支持用户自定义多个想去地点。
+
+### 入口
+- 后端接口：`POST /api/ai-trip-planner/generate-open`
+
+### 能力
+- 用户输入城市、天数、多个想去地点、偏好、节奏、交通方式偏好、额外要求
+- 后端通过高德 Web 服务搜索真实 POI（需要配置 `AMAP_WEB_SERVICE_KEY`）
+- 后端通过高德 planRoute 获取相邻站点的交通参考
+- 后端调用 DeepSeek 基于真实 POI 和交通参考生成路线
+- 返回结构包含 `dailyPlans`、`allStops`、`transfers`
+- DeepSeek 不可用时自动回退到规则版生成，返回 `source="rule-fallback"`
+
+### 说明
+- DeepSeek Key 从环境变量 `AI_API_KEY` 读取，高德 Web 服务 Key 从 `AMAP_WEB_SERVICE_KEY` 读取
+- 用户输入多个地点时，只使用高德返回的真实 POI，不编造经纬度或 amapPoiId
+- 未配置高德 Key 时，如果只提供 `placeKeywords` 而无 `selectedPois`，会返回明确失败信息
+- 当前版本只生成路线，不实现路线保存（阶段 2 不含 Admin AI 生成和我的路线保存）
 
 ## 本地运行
 
