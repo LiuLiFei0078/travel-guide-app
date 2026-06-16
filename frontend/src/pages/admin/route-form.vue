@@ -323,7 +323,18 @@ export default {
       return this.cityOptions[this.cityIndex] || null
     },
     isValidSelectedCity() {
-      return this.selectedCity && !this.selectedCity.isUnlimited && this.selectedCity.id != null
+      const selected = this.cityOptions && this.cityOptions[this.cityIndex]
+      if (!selected || selected.isUnlimited) return false
+
+      const rawId =
+        selected.id != null
+          ? selected.id
+          : selected.cityId != null
+            ? selected.cityId
+            : null
+
+      const id = Number(rawId != null ? rawId : this.form.cityId)
+      return Number.isFinite(id) && id > 0
     },
     cleanCityName() {
       return this.aiSearchCityName ? this.aiSearchCityName.trim() : ''
@@ -339,10 +350,12 @@ export default {
     if (this.id) {
       await this.loadDetail()
     } else {
-      const firstRealCity = this.cityOptions.find((c) => !c.isUnlimited)
-      if (firstRealCity) {
-        this.cityIndex = this.cityOptions.indexOf(firstRealCity)
-        this.form.cityId = firstRealCity.id
+      const firstRealIndex = this.cityOptions.findIndex(
+        (item) => !item.isUnlimited && Number(item.id != null ? item.id : item.cityId) > 0
+      )
+      if (firstRealIndex >= 0) {
+        this.cityIndex = firstRealIndex
+        this.syncSelectedCityToForm()
       }
     }
   },
@@ -358,19 +371,51 @@ export default {
       }
     },
     syncCityIndex() {
-      const index = this.cityOptions.findIndex(
-        (item) => !item.isUnlimited && Number(item.id) === Number(this.form.cityId)
-      )
-      this.cityIndex = index >= 0 ? index : 0
+      const matchIndex = this.cityOptions.findIndex((item) => {
+        const id = Number(item.id != null ? item.id : item.cityId)
+        return !item.isUnlimited && id === Number(this.form.cityId)
+      })
+      this.cityIndex = matchIndex >= 0 ? matchIndex : 0
+      this.syncSelectedCityToForm()
+    },
+    getSelectedCityId() {
+      const selected = this.cityOptions && this.cityOptions[this.cityIndex]
+
+      if (selected && selected.isUnlimited) {
+        return null
+      }
+
+      const rawId =
+        selected && selected.id != null
+          ? selected.id
+          : selected && selected.cityId != null
+            ? selected.cityId
+            : this.form.cityId
+
+      const id = Number(rawId)
+      return Number.isFinite(id) && id > 0 ? id : null
+    },
+    syncSelectedCityToForm() {
+      const cityId = this.getSelectedCityId()
+      this.form.cityId = cityId || ''
+      return cityId
     },
     onCityChange(event) {
-      this.cityIndex = Number(event.detail.value)
-      const city = this.cityOptions[this.cityIndex]
-      if (city && !city.isUnlimited) {
-        this.form.cityId = city.id
-      } else {
-        this.form.cityId = ''
+      const index = Number(event.detail.value)
+      this.cityIndex = Number.isFinite(index) ? index : 0
+      const cityId = this.syncSelectedCityToForm()
+
+      const selected = this.cityOptions[this.cityIndex]
+      if (selected && !selected.isUnlimited && selected.name && !this.aiSearchCityName) {
+        this.aiSearchCityName = selected.name
       }
+
+      console.log('[Admin路线] 选择所属城市', {
+        cityIndex: this.cityIndex,
+        selectedCity: selected,
+        formCityId: this.form.cityId,
+        cityId
+      })
     },
     onStatusChange(event) {
       this.statusIndex = Number(event.detail.value)
@@ -504,7 +549,7 @@ export default {
       )
       if (existing) {
         this.cityIndex = this.cityOptions.indexOf(existing)
-        this.form.cityId = existing.id
+        this.syncSelectedCityToForm()
         this.aiSearchCityName = name
         this.showCreateCityModal = false
         uni.showToast({ title: '城市已存在，已自动选择', icon: 'none' })
@@ -526,11 +571,11 @@ export default {
         const newCityId = newCity.id || newCity.cityId
         await this.loadCities()
         const idx = this.cityOptions.findIndex(
-          (c) => !c.isUnlimited && Number(c.id) === Number(newCityId)
+          (c) => !c.isUnlimited && Number(c.id != null ? c.id : c.cityId) === Number(newCityId)
         )
         if (idx >= 0) {
           this.cityIndex = idx
-          this.form.cityId = newCityId
+          this.syncSelectedCityToForm()
         }
         this.aiSearchCityName = name
         this.showCreateCityModal = false
@@ -673,8 +718,9 @@ export default {
       }
     },
     buildPayload() {
+      const cityId = this.syncSelectedCityToForm()
       return {
-        cityId: normalizeNumber(this.form.cityId),
+        cityId: cityId || 0,
         title: this.form.title.trim(),
         coverImage: this.form.coverImage.trim(),
         summary: this.form.summary,
@@ -684,11 +730,12 @@ export default {
       }
     },
     validate() {
-      const payload = this.buildPayload()
-      if (!payload.cityId) {
-        uni.showToast({ title: '城市不能为空', icon: 'none' })
+      const cityId = this.syncSelectedCityToForm()
+      if (!cityId) {
+        uni.showToast({ title: '请选择所属城市', icon: 'none' })
         return false
       }
+      const payload = this.buildPayload()
       if (!payload.title) {
         uni.showToast({ title: '标题不能为空', icon: 'none' })
         return false
@@ -741,18 +788,22 @@ export default {
         uni.showToast({ title: '请选择游玩天数', icon: 'none' })
         return
       }
-      if (this.selectedCityIsUnlimited || !this.isValidSelectedCity) {
-        uni.showToast({ title: '请选择一个数据库城市作为所属城市', icon: 'none' })
+      const cityId = this.syncSelectedCityToForm()
+      if (!cityId) {
+        uni.showToast({ title: '请选择所属城市', icon: 'none' })
         return
       }
       if (this.aiGenerating) {
         return
       }
 
-      console.log('[Admin路线] 当前所属城市', {
+      console.log('[Admin路线城市诊断]', {
         cityIndex: this.cityIndex,
         selectedCity: this.selectedCity,
         formCityId: this.form.cityId,
+        cityOptionsLength: this.cityOptions ? this.cityOptions.length : 0,
+        firstCityOptions: (this.cityOptions || []).slice(0, 5),
+        validCityId: this.getSelectedCityId(),
         aiSearchCityName: this.aiSearchCityName
       })
 
@@ -838,11 +889,7 @@ export default {
         return
       }
       if (!this.aiResult) return
-      if (this.selectedCityIsUnlimited || !this.isValidSelectedCity) {
-        uni.showToast({ title: '请选择一个数据库城市作为所属城市', icon: 'none' })
-        return
-      }
-      const cityId = normalizeNumber(this.form.cityId)
+      const cityId = this.syncSelectedCityToForm()
       if (!cityId) {
         uni.showToast({ title: '请选择所属城市', icon: 'none' })
         return
