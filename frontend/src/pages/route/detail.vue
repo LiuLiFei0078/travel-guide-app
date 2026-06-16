@@ -133,15 +133,15 @@
                 </view>
                 <view v-if="getSavedTransportInfo(index).distance" class="saved-transport-item">
                   <text class="saved-label">距离</text>
-                  <text class="saved-value">{{ getSavedTransportInfo(index).distance }}</text>
+                  <text class="saved-value">{{ formatDistance(getSavedTransportInfo(index).distance) }}</text>
                 </view>
                 <view v-if="getSavedTransportInfo(index).duration" class="saved-transport-item">
                   <text class="saved-label">时间</text>
-                  <text class="saved-value">{{ getSavedTransportInfo(index).duration }}</text>
+                  <text class="saved-value">{{ formatDuration(getSavedTransportInfo(index).duration) }}</text>
                 </view>
                 <view v-if="getSavedTransportInfo(index).cost" class="saved-transport-item">
                   <text class="saved-label">费用</text>
-                  <text class="saved-value">{{ getSavedTransportInfo(index).cost }}</text>
+                  <text class="saved-value">{{ formatCost(getSavedTransportInfo(index).cost) }}</text>
                 </view>
               </view>
               <view v-if="getSavedTransportInfo(index).summary" class="saved-transport-summary">
@@ -169,12 +169,11 @@
                   <view class="transport-desc">{{ option.desc }}</view>
                 </view>
               </view>
-            </view>
-
-            <view class="transport-result">
-              <view class="transport-result-title">{{ transportResult(stop, stops[index + 1]).title }}</view>
-              <view class="transport-result-line">{{ transportResult(stop, stops[index + 1]).meta }}</view>
-              <view class="transport-result-desc">{{ transportResult(stop, stops[index + 1]).summary }}</view>
+              <view class="transport-result">
+                <view class="transport-result-title">{{ transportResult(stop, stops[index + 1]).title }}</view>
+                <view class="transport-result-line">{{ transportResult(stop, stops[index + 1]).meta }}</view>
+                <view class="transport-result-desc">{{ transportResult(stop, stops[index + 1]).summary }}</view>
+              </view>
             </view>
           </view>
         </template>
@@ -923,7 +922,26 @@ export default {
       if (!Number.isFinite(value) || value <= 0) {
         return ''
       }
-      return `${Math.max(1, Math.round(value / 60))} 分钟`
+      if (value < 60) {
+        return `${Math.max(1, Math.round(value))}秒`
+      }
+      const totalMinutes = Math.round(value / 60)
+      if (totalMinutes < 60) {
+        return `${totalMinutes}分钟`
+      }
+      const hours = Math.floor(totalMinutes / 60)
+      const minutes = totalMinutes % 60
+      return minutes > 0 ? `${hours}小时${minutes}分钟` : `${hours}小时`
+    },
+    formatCost(cost) {
+      if (cost === undefined || cost === null || cost === '') {
+        return ''
+      }
+      const num = Number(cost)
+      if (Number.isFinite(num)) {
+        return `${num} 元`
+      }
+      return String(cost)
     },
     async loadFavoriteStatus() {
       this.currentUserId = getCurrentUserId()
