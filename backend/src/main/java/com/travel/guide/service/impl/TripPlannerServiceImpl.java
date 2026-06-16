@@ -2,6 +2,9 @@ package com.travel.guide.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.travel.guide.config.AiProperties;
 import com.travel.guide.dto.TripPlanGenerateRequest;
 import com.travel.guide.entity.City;
 import com.travel.guide.entity.GuideArticle;
@@ -13,10 +16,18 @@ import com.travel.guide.service.ScenicSpotService;
 import com.travel.guide.service.TravelRouteService;
 import com.travel.guide.service.TripPlannerService;
 import com.travel.guide.vo.TripPlanVO;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -25,9 +36,15 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class TripPlannerServiceImpl implements TripPlannerService {
+
+    private static final Logger log = LoggerFactory.getLogger(TripPlannerServiceImpl.class);
+
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     private static final int MAX_DAYS = 7;
 
@@ -43,14 +60,18 @@ public class TripPlannerServiceImpl implements TripPlannerService {
 
     private final TravelRouteService travelRouteService;
 
+    private final AiProperties aiProperties;
+
     public TripPlannerServiceImpl(CityService cityService,
                                   ScenicSpotService scenicSpotService,
                                   GuideArticleService guideArticleService,
-                                  TravelRouteService travelRouteService) {
+                                  TravelRouteService travelRouteService,
+                                  AiProperties aiProperties) {
         this.cityService = cityService;
         this.scenicSpotService = scenicSpotService;
         this.guideArticleService = guideArticleService;
         this.travelRouteService = travelRouteService;
+        this.aiProperties = aiProperties;
     }
 
     @Override
@@ -68,6 +89,38 @@ public class TripPlannerServiceImpl implements TripPlannerService {
         List<GuideArticle> guides = listRecommendGuides(city.getId());
         List<TravelRoute> routes = listRecommendRoutes(city.getId(), request.getDays());
 
+        if (shouldUseAi()) {
+            log.info("AI planning enabled, provider={}, model={}", aiProvider(), aiModel());
+            try {
+                TripPlanVO aiPlan = generateByAi(request, city, pace, preferences, spots, guides, routes);
+                log.info("DeepSeek planning success");
+                return aiPlan;
+            } catch (Exception ex) {
+                log.warn("DeepSeek planning failed, fallback to rule planner: {}", sanitizeExceptionMessage(ex));
+            }
+        } else {
+            log.info("AI planning disabled or API key missing, use rule planner");
+        }
+
+        return generateByRule(request, city, pace, preferences, spots, guides, routes);
+    }
+
+    @Override
+    public Map<String, Object> options() {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("preferences", preferenceOptions());
+        result.put("paces", paceOptions());
+        result.put("maxDays", MAX_DAYS);
+        return result;
+    }
+
+    private TripPlanVO generateByRule(TripPlanGenerateRequest request,
+                                      City city,
+                                      String pace,
+                                      List<String> preferences,
+                                      List<ScenicSpot> spots,
+                                      List<GuideArticle> guides,
+                                      List<TravelRoute> routes) {
         TripPlanVO plan = new TripPlanVO();
         plan.setCity(buildCity(city));
         plan.setDays(request.getDays());
@@ -83,13 +136,236 @@ public class TripPlannerServiceImpl implements TripPlannerService {
         return plan;
     }
 
-    @Override
-    public Map<String, Object> options() {
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("preferences", preferenceOptions());
-        result.put("paces", paceOptions());
-        result.put("maxDays", MAX_DAYS);
+    private TripPlanVO generateByAi(TripPlanGenerateRequest request,
+                                    City city,
+                                    String pace,
+                                    List<String> preferences,
+                                    List<ScenicSpot> spots,
+                                    List<GuideArticle> guides,
+                                    List<TravelRoute> routes) throws Exception {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("model", aiModel());
+        payload.put("messages", List.of(
+                Map.of(
+                        "role", "system",
+                        "content", "你是专业中文旅行规划师。请严格基于用户提供的本地数据生成行程，只输出 JSON 对象，不要输出 Markdown。"
+                ),
+                Map.of(
+                        "role", "user",
+                        "content", buildAiPrompt(request, city, pace, preferences, spots, guides, routes)
+                )
+        ));
+        payload.put("temperature", 0.7);
+        payload.put("stream", false);
+        payload.put("response_format", Map.of("type", "json_object"));
+
+        String requestBody = OBJECT_MAPPER.writeValueAsString(payload);
+        HttpRequest httpRequest = HttpRequest.newBuilder()
+                .uri(URI.create(chatCompletionsUrl()))
+                .timeout(Duration.ofSeconds(aiTimeoutSeconds()))
+                .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + aiProperties.getApiKey())
+                .POST(HttpRequest.BodyPublishers.ofString(requestBody, StandardCharsets.UTF_8))
+                .build();
+
+        HttpClient client = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(aiTimeoutSeconds()))
+                .build();
+        HttpResponse<String> response = client.send(httpRequest, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            throw new IllegalStateException("DeepSeek HTTP status " + response.statusCode());
+        }
+
+        JsonNode root = OBJECT_MAPPER.readTree(response.body());
+        String content = root.path("choices").path(0).path("message").path("content").asText();
+        if (!StringUtils.hasText(content)) {
+            throw new IllegalStateException("DeepSeek response content is empty");
+        }
+
+        JsonNode planNode = OBJECT_MAPPER.readTree(extractJsonObject(content));
+        TripPlanVO plan = buildPlanFromAiContent(planNode, request, city, pace, preferences, spots, guides, routes);
+        if (CollectionUtils.isEmpty(plan.getDailyPlans())) {
+            throw new IllegalStateException("DeepSeek response dailyPlans is empty");
+        }
+        boolean hasAnyItem = plan.getDailyPlans().stream()
+                .anyMatch(day -> !CollectionUtils.isEmpty(day.getItems()));
+        if (!spots.isEmpty() && !hasAnyItem) {
+            throw new IllegalStateException("DeepSeek response has no valid spot items");
+        }
+        return plan;
+    }
+
+    private TripPlanVO buildPlanFromAiContent(JsonNode planNode,
+                                              TripPlanGenerateRequest request,
+                                              City city,
+                                              String pace,
+                                              List<String> preferences,
+                                              List<ScenicSpot> spots,
+                                              List<GuideArticle> guides,
+                                              List<TravelRoute> routes) {
+        TripPlanVO plan = new TripPlanVO();
+        plan.setCity(buildCity(city));
+        plan.setDays(request.getDays());
+        plan.setPace(pace);
+        plan.setPreferences(preferences);
+        plan.setTitle(textValue(planNode, "title", city.getName() + " " + request.getDays() + " 日智能行程"));
+        plan.setSummary(textValue(planNode, "summary", buildSummary(city.getName(), request.getDays(), pace, preferences)));
+        plan.setDailyPlans(parseAiDailyPlans(planNode.path("dailyPlans"), request.getDays(), pace, preferences, spots));
+        plan.setRecommendGuides(guides);
+        plan.setRecommendRoutes(routes);
+        plan.setTips(parseStringList(planNode.path("tips"), buildTips(preferences, request.getDays(), spots.isEmpty())));
+        plan.setGeneratedTime(LocalDateTime.now());
+        return plan;
+    }
+
+    private List<TripPlanVO.DailyPlanVO> parseAiDailyPlans(JsonNode dailyPlansNode,
+                                                           Integer days,
+                                                           String pace,
+                                                           List<String> preferences,
+                                                           List<ScenicSpot> spots) {
+        List<TripPlanVO.DailyPlanVO> rulePlans = buildDailyPlans(days, pace, preferences, spots);
+        Map<Integer, TripPlanVO.DailyPlanVO> rulePlanMap = rulePlans.stream()
+                .collect(Collectors.toMap(TripPlanVO.DailyPlanVO::getDayNo, Function.identity()));
+        Map<Long, ScenicSpot> spotMap = spots.stream()
+                .collect(Collectors.toMap(ScenicSpot::getId, Function.identity(), (left, right) -> left, LinkedHashMap::new));
+
+        Map<Integer, JsonNode> aiDayMap = new LinkedHashMap<>();
+        if (dailyPlansNode.isArray()) {
+            for (int index = 0; index < dailyPlansNode.size(); index++) {
+                JsonNode dayNode = dailyPlansNode.get(index);
+                int dayNo = dayNode.path("dayNo").asInt(index + 1);
+                if (dayNo >= 1 && dayNo <= days) {
+                    aiDayMap.put(dayNo, dayNode);
+                }
+            }
+        }
+
+        List<TripPlanVO.DailyPlanVO> result = new ArrayList<>();
+        for (int dayNo = 1; dayNo <= days; dayNo++) {
+            TripPlanVO.DailyPlanVO rulePlan = rulePlanMap.get(dayNo);
+            JsonNode dayNode = aiDayMap.get(dayNo);
+            if (dayNode == null) {
+                result.add(rulePlan);
+                continue;
+            }
+
+            TripPlanVO.DailyPlanVO dailyPlan = new TripPlanVO.DailyPlanVO();
+            dailyPlan.setDayNo(dayNo);
+            dailyPlan.setTitle(textValue(dayNode, "title", rulePlan.getTitle()));
+            dailyPlan.setItems(parseAiPlanItems(dayNode.path("items"), spotMap, rulePlan.getItems()));
+            dailyPlan.setFoodSuggestion(textValue(dayNode, "foodSuggestion", rulePlan.getFoodSuggestion()));
+            dailyPlan.setTransportSuggestion(textValue(dayNode, "transportSuggestion", rulePlan.getTransportSuggestion()));
+            dailyPlan.setDaySummary(textValue(dayNode, "daySummary", rulePlan.getDaySummary()));
+            result.add(dailyPlan);
+        }
         return result;
+    }
+
+    private List<TripPlanVO.PlanItemVO> parseAiPlanItems(JsonNode itemsNode,
+                                                         Map<Long, ScenicSpot> spotMap,
+                                                         List<TripPlanVO.PlanItemVO> fallbackItems) {
+        List<TripPlanVO.PlanItemVO> result = new ArrayList<>();
+        if (itemsNode.isArray()) {
+            for (JsonNode itemNode : itemsNode) {
+                Long spotId = longValue(itemNode, "spotId");
+                ScenicSpot spot = spotId == null ? null : spotMap.get(spotId);
+                if (spot == null) {
+                    continue;
+                }
+                TripPlanVO.PlanItemVO item = buildPlanItem(spot, textValue(itemNode, "timeRange", "自由安排"));
+                result.add(item);
+            }
+        }
+        return result.isEmpty() ? fallbackItems : result;
+    }
+
+    private String buildAiPrompt(TripPlanGenerateRequest request,
+                                 City city,
+                                 String pace,
+                                 List<String> preferences,
+                                 List<ScenicSpot> spots,
+                                 List<GuideArticle> guides,
+                                 List<TravelRoute> routes) throws Exception {
+        return """
+                请为用户生成中文旅行行程。必须只使用下面提供的本地数据，景点必须使用提供的 spotId。
+
+                用户需求：
+                - 城市：%s，cityId=%d
+                - 天数：%d
+                - 节奏：%s
+                - 偏好：%s
+
+                可用景点（最多 12 个）：
+                %s
+
+                可参考攻略（最多 5 篇）：
+                %s
+
+                可参考路线（最多 5 条）：
+                %s
+
+                只返回以下 JSON 结构，不要添加解释、Markdown 或代码块：
+                {
+                  "title": "行程标题",
+                  "summary": "100字以内行程概述",
+                  "dailyPlans": [
+                    {
+                      "dayNo": 1,
+                      "title": "第1天标题",
+                      "daySummary": "当天概述",
+                      "foodSuggestion": "餐饮建议",
+                      "transportSuggestion": "交通建议",
+                      "items": [
+                        {
+                          "timeRange": "09:00-12:00",
+                          "spotId": 1,
+                          "spotName": "景点名"
+                        }
+                      ]
+                    }
+                  ],
+                  "tips": ["出行提示1", "出行提示2"]
+                }
+                """.formatted(
+                city.getName(),
+                city.getId(),
+                request.getDays(),
+                pace,
+                preferences,
+                OBJECT_MAPPER.writeValueAsString(spots.stream().limit(12).map(this::spotPayload).toList()),
+                OBJECT_MAPPER.writeValueAsString(guides.stream().limit(5).map(this::guidePayload).toList()),
+                OBJECT_MAPPER.writeValueAsString(routes.stream().limit(5).map(this::routePayload).toList())
+        );
+    }
+
+    private Map<String, Object> spotPayload(ScenicSpot spot) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("id", spot.getId());
+        item.put("name", spot.getName());
+        item.put("address", spot.getAddress());
+        item.put("openTime", spot.getOpenTime());
+        item.put("ticketPrice", spot.getTicketPrice());
+        item.put("description", spot.getDescription());
+        item.put("tips", spot.getTips());
+        return item;
+    }
+
+    private Map<String, Object> guidePayload(GuideArticle guide) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("id", guide.getId());
+        item.put("title", guide.getTitle());
+        item.put("summary", guide.getSummary());
+        item.put("tags", guide.getTags());
+        return item;
+    }
+
+    private Map<String, Object> routePayload(TravelRoute route) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("id", route.getId());
+        item.put("title", route.getTitle());
+        item.put("summary", route.getSummary());
+        item.put("days", route.getDays());
+        return item;
     }
 
     private void validateRequest(TripPlanGenerateRequest request) {
@@ -103,7 +379,7 @@ public class TripPlannerServiceImpl implements TripPlannerService {
             throw new IllegalArgumentException("旅行天数必须大于 0");
         }
         if (request.getDays() > MAX_DAYS) {
-            throw new IllegalArgumentException("当前最多支持 7 天游规划");
+            throw new IllegalArgumentException("当前最多支持 7 天游玩规划");
         }
     }
 
@@ -183,18 +459,21 @@ public class TripPlannerServiceImpl implements TripPlannerService {
         List<TripPlanVO.PlanItemVO> items = new ArrayList<>();
         List<String> timeRanges = timeRanges(spots.size());
         for (int index = 0; index < spots.size(); index++) {
-            ScenicSpot spot = spots.get(index);
-            TripPlanVO.PlanItemVO item = new TripPlanVO.PlanItemVO();
-            item.setTimeRange(timeRanges.get(index));
-            item.setSpotId(spot.getId());
-            item.setSpotName(spot.getName());
-            item.setCoverImage(spot.getCoverImage());
-            item.setAddress(spot.getAddress());
-            item.setDescription(spot.getDescription());
-            item.setTips(spot.getTips());
-            items.add(item);
+            items.add(buildPlanItem(spots.get(index), timeRanges.get(index)));
         }
         return items;
+    }
+
+    private TripPlanVO.PlanItemVO buildPlanItem(ScenicSpot spot, String timeRange) {
+        TripPlanVO.PlanItemVO item = new TripPlanVO.PlanItemVO();
+        item.setTimeRange(timeRange);
+        item.setSpotId(spot.getId());
+        item.setSpotName(spot.getName());
+        item.setCoverImage(spot.getCoverImage());
+        item.setAddress(spot.getAddress());
+        item.setDescription(spot.getDescription());
+        item.setTips(spot.getTips());
+        return item;
     }
 
     private String buildSummary(String cityName, Integer days, String pace, List<String> preferences) {
@@ -335,5 +614,97 @@ public class TripPlannerServiceImpl implements TripPlannerService {
         option.put("value", value);
         option.put("label", label);
         return option;
+    }
+
+    private boolean shouldUseAi() {
+        return Boolean.TRUE.equals(aiProperties.getEnabled()) && StringUtils.hasText(aiProperties.getApiKey());
+    }
+
+    private String aiProvider() {
+        return StringUtils.hasText(aiProperties.getProvider()) ? aiProperties.getProvider().trim() : "deepseek";
+    }
+
+    private String aiModel() {
+        return StringUtils.hasText(aiProperties.getModel()) ? aiProperties.getModel().trim() : "deepseek-v4-flash";
+    }
+
+    private int aiTimeoutSeconds() {
+        int timeoutSeconds = aiProperties.getTimeoutSeconds() == null ? 30 : aiProperties.getTimeoutSeconds();
+        return Math.max(3, Math.min(timeoutSeconds, 120));
+    }
+
+    private String chatCompletionsUrl() {
+        String baseUrl = StringUtils.hasText(aiProperties.getBaseUrl())
+                ? aiProperties.getBaseUrl().trim()
+                : "https://api.deepseek.com";
+        while (baseUrl.endsWith("/")) {
+            baseUrl = baseUrl.substring(0, baseUrl.length() - 1);
+        }
+        if (baseUrl.endsWith("/chat/completions")) {
+            return baseUrl;
+        }
+        return baseUrl + "/chat/completions";
+    }
+
+    private String extractJsonObject(String content) {
+        String text = content.trim();
+        if (text.startsWith("```")) {
+            text = text.replaceFirst("^```(?:json)?\\s*", "");
+            text = text.replaceFirst("\\s*```$", "");
+        }
+        int start = text.indexOf('{');
+        int end = text.lastIndexOf('}');
+        if (start < 0 || end <= start) {
+            throw new IllegalStateException("DeepSeek response is not a JSON object");
+        }
+        return text.substring(start, end + 1);
+    }
+
+    private String textValue(JsonNode node, String field, String fallback) {
+        if (node == null || !node.has(field)) {
+            return fallback;
+        }
+        String value = node.path(field).asText();
+        return StringUtils.hasText(value) ? value : fallback;
+    }
+
+    private Long longValue(JsonNode node, String field) {
+        if (node == null || !node.has(field) || node.path(field).isNull()) {
+            return null;
+        }
+        if (node.path(field).canConvertToLong()) {
+            return node.path(field).asLong();
+        }
+        String value = node.path(field).asText();
+        if (!StringUtils.hasText(value)) {
+            return null;
+        }
+        try {
+            return Long.parseLong(value);
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    private List<String> parseStringList(JsonNode node, List<String> fallback) {
+        if (!node.isArray()) {
+            return fallback;
+        }
+        List<String> result = new ArrayList<>();
+        for (JsonNode item : node) {
+            String value = item.asText();
+            if (StringUtils.hasText(value)) {
+                result.add(value);
+            }
+        }
+        return result.isEmpty() ? fallback : result.stream().limit(5).toList();
+    }
+
+    private String sanitizeExceptionMessage(Exception ex) {
+        String message = ex.getMessage();
+        if (!StringUtils.hasText(message)) {
+            return ex.getClass().getSimpleName();
+        }
+        return message.length() > 180 ? message.substring(0, 180) + "..." : message;
     }
 }

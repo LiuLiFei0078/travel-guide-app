@@ -3,7 +3,7 @@
     <view class="intro-card">
       <text class="eyebrow">Trip Planner</text>
       <text class="title">智能规划</text>
-      <text class="intro-text">根据城市、天数和旅行偏好，为你生成一份智能行程建议。当前为规则版规划，后续可接入 AI。</text>
+      <text class="intro-text">根据城市、天数和旅行偏好，为你生成一份智能行程建议。当前支持规则版规划；如后端配置 DeepSeek API Key，将自动使用 AI 生成更自然的行程。</text>
     </view>
 
     <view class="card form-card">

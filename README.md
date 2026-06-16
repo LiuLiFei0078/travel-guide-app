@@ -30,12 +30,28 @@
 ### 能力
 - 根据城市、旅行天数和旅行偏好生成每日行程建议
 - 自动推荐当前城市相关攻略和路线
+- 后端配置 DeepSeek API Key 后，可调用 DeepSeek Chat Completions 生成更自然的行程文案和每日安排
 - 支持查看和清空最近一次本地规划结果
 
 ### 说明
-- 当前为规则版智能规划，未接入真实 AI，也不调用外部 AI 接口
+- 默认使用规则版智能规划，不配置 API Key 时不调用外部 AI 接口
+- 如需启用 DeepSeek，请在本地终端设置 `AI_ENABLED=true` 和 `AI_API_KEY`，不要把真实 Key 写入配置文件或提交到 Git
+- DeepSeek 调用失败时，后端会自动回退到规则版规划，前端返回结构保持不变
+- 默认模型为 `deepseek-v4-flash`，也可通过 `AI_MODEL=deepseek-chat` 临时切换
 - 规划结果保存在前端本地缓存，不持久化到数据库
-- 后续可接入大模型 API 替换后端生成逻辑
+
+本地启用示例：
+
+```powershell
+cd F:\projects\travel-guide-app\backend
+$env:MYSQL_PASSWORD="你的MySQL密码"
+$env:AI_ENABLED="true"
+$env:AI_PROVIDER="deepseek"
+$env:AI_API_KEY="你的DeepSeek API Key"
+$env:AI_MODEL="deepseek-v4-flash"
+$env:AI_BASE_URL="https://api.deepseek.com"
+mvn spring-boot:run
+```
 
 ## 用户游记
 
