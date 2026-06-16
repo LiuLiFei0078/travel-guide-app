@@ -33,6 +33,11 @@ public class AmapServiceImpl implements AmapService {
 
     private static final Set<String> SUPPORTED_MODES = Set.of("driving", "walking", "bicycling", "transit");
 
+    private static final String AMAP_KEY_PLATFORM_MISMATCH = "USERKEY_PLAT_NOMATCH";
+
+    private static final String AMAP_KEY_PLATFORM_MISMATCH_TIP =
+            "高德 Web 服务 Key 类型不匹配，请确认 AMAP_WEB_SERVICE_KEY 使用的是高德控制台的 Web服务 Key，不是 Web端(JS API) Key。";
+
     private final AmapProperties amapProperties;
 
     private final HttpClient httpClient;
@@ -65,7 +70,7 @@ public class AmapServiceImpl implements AmapService {
             if (!"1".equals(status)) {
                 String info = root.path("info").asText();
                 log.warn("高德 POI 搜索失败：status={}, info={}", status, info);
-                throw new IllegalStateException("高德 POI 搜索失败：" + info);
+                throw new IllegalStateException(buildAmapErrorMessage(info));
             }
 
             List<AmapPoiVO> pois = parsePoiList(root.path("pois"));
@@ -100,7 +105,7 @@ public class AmapServiceImpl implements AmapService {
             if (!"1".equals(status)) {
                 String info = root.path("info").asText();
                 log.warn("高德地理编码失败：status={}, info={}", status, info);
-                throw new IllegalStateException("高德地理编码失败：" + info);
+                throw new IllegalStateException(buildAmapErrorMessage(info));
             }
 
             JsonNode geocodes = root.path("geocodes");
@@ -140,7 +145,7 @@ public class AmapServiceImpl implements AmapService {
             if (!"1".equals(status)) {
                 String info = root.path("info").asText();
                 log.warn("高德路线规划失败：status={}, info={}", status, info);
-                throw new IllegalStateException("高德路线规划失败：" + info);
+                throw new IllegalStateException(buildAmapErrorMessage(info));
             }
 
             AmapRouteVO routeVO = parseRouteResult(root, mode);
@@ -156,6 +161,13 @@ public class AmapServiceImpl implements AmapService {
 
     private boolean isAmapEnabled() {
         return Boolean.TRUE.equals(amapProperties.getEnabled()) && StringUtils.hasText(amapProperties.getWebServiceKey());
+    }
+
+    private String buildAmapErrorMessage(String info) {
+        if (info != null && info.contains(AMAP_KEY_PLATFORM_MISMATCH)) {
+            return AMAP_KEY_PLATFORM_MISMATCH_TIP;
+        }
+        return "高德 API 错误：" + info;
     }
 
     private void validateRouteRequest(AmapRoutePlanRequest request) {

@@ -28,8 +28,11 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
@@ -45,6 +48,10 @@ public class OpenTripPlannerServiceImpl implements OpenTripPlannerService {
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
 
     private static final List<String> DEFAULT_TRANSPORT_MODES = List.of("driving", "transit", "walking", "bicycling");
+
+    private static final Pattern KEYWORD_SPLITTER = Pattern.compile("[\\s,，、;；\n/]+");
+
+    private static final Set<String> INVALID_CITY_NAMES = Set.of("测试", "全部", "请选择城市", "请选择", "不限");
 
     private final AmapService amapService;
     private final AmapProperties amapProperties;
@@ -141,17 +148,18 @@ public class OpenTripPlannerServiceImpl implements OpenTripPlannerService {
         }
 
         if (!CollectionUtils.isEmpty(request.getPlaceKeywords()) && isAmapEnabled()) {
-            for (String keyword : request.getPlaceKeywords()) {
-                if (!StringUtils.hasText(keyword)) {
-                    continue;
-                }
+            List<String> keywords = splitKeywords(request.getPlaceKeywords());
+            String cityName = cleanCityName(request.getCityName());
+            log.info("拆分后的关键词数量：{}, cityName={}", keywords.size(), cityName);
+
+            for (String keyword : keywords) {
                 boolean already = result.stream()
                         .anyMatch(p -> p.getName() != null && p.getName().contains(keyword));
                 if (already) {
                     continue;
                 }
                 try {
-                    List<AmapPoiVO> searchResult = amapService.searchPois(keyword, request.getCityName());
+                    List<AmapPoiVO> searchResult = amapService.searchPois(keyword, cityName);
                     if (!CollectionUtils.isEmpty(searchResult)) {
                         AmapPoiVO first = searchResult.get(0);
                         result.add(toPoiDto(first));
@@ -165,6 +173,46 @@ public class OpenTripPlannerServiceImpl implements OpenTripPlannerService {
         }
 
         return result;
+    }
+
+    private List<String> splitKeywords(List<String> placeKeywords) {
+        Set<String> result = new LinkedHashSet<>();
+        int maxKeywords = 20;
+        for (String keyword : placeKeywords) {
+            if (!StringUtils.hasText(keyword)) {
+                continue;
+            }
+            String trimmed = keyword.trim();
+            String[] parts = KEYWORD_SPLITTER.split(trimmed);
+            for (String part : parts) {
+                String cleaned = part.trim();
+                if (StringUtils.hasText(cleaned)) {
+                    result.add(cleaned);
+                    if (result.size() >= maxKeywords) {
+                        return new ArrayList<>(result);
+                    }
+                }
+            }
+        }
+        return new ArrayList<>(result);
+    }
+
+    private String cleanCityName(String cityName) {
+        if (!StringUtils.hasText(cityName)) {
+            return "";
+        }
+        // 去掉括号中的 ID 信息：如 "常德（ID 5）" -> "常德"
+        String cleaned = cityName.replaceAll("[（(][Ii][Dd]\\s*=\\s*\\d+[）)]", "")
+                .replaceAll("[（(][Ii][Dd]\\s+\\d+[）)]", "")
+                .trim();
+        if (!StringUtils.hasText(cleaned)) {
+            return "";
+        }
+        // 如果是无效城市名，返回空字符串
+        if (INVALID_CITY_NAMES.contains(cleaned)) {
+            return "";
+        }
+        return cleaned;
     }
 
     private OpenTripPlanRequest.AmapPoiDTO toPoiDto(AmapPoiVO poi) {

@@ -188,6 +188,10 @@ export default {
     selectedCityName() {
       const city = this.cityOptions[this.cityIndex]
       return city ? `${city.name}（ID ${city.id}）` : ''
+    },
+    cleanCityName() {
+      const city = this.cityOptions[this.cityIndex]
+      return city ? city.name : ''
     }
   },
   async onLoad(options) {
@@ -338,7 +342,7 @@ export default {
         const preferences = this.preferenceIndex > 0 ? [this.preferenceOptions[this.preferenceIndex]] : []
         const result = await generateOpenTripPlan({
           userId: user.id,
-          cityName: this.selectedCityName || '',
+          cityName: this.cleanCityName || '',
           days: normalizeNumber(this.form.days, 2),
           selectedPois: this.aiSelectedPois.map((poi) => ({
             amapPoiId: poi.amapPoiId || '',
