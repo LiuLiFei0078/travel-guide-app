@@ -38,6 +38,11 @@ public class AmapServiceImpl implements AmapService {
     private static final String AMAP_KEY_PLATFORM_MISMATCH_TIP =
             "高德 Web 服务 Key 类型不匹配，请确认 AMAP_WEB_SERVICE_KEY 使用的是高德控制台的 Web服务 Key，不是 Web端(JS API) Key。";
 
+    private static final String AMAP_QPS_LIMIT = "CUQPS_HAS_EXCEEDED_THE_LIMIT";
+
+    private static final String AMAP_QPS_LIMIT_TIP =
+            "高德接口请求过快，请稍后重试或减少搜索地点数量。";
+
     private final AmapProperties amapProperties;
 
     private final HttpClient httpClient;
@@ -166,6 +171,9 @@ public class AmapServiceImpl implements AmapService {
     private String buildAmapErrorMessage(String info) {
         if (info != null && info.contains(AMAP_KEY_PLATFORM_MISMATCH)) {
             return AMAP_KEY_PLATFORM_MISMATCH_TIP;
+        }
+        if (info != null && info.contains(AMAP_QPS_LIMIT)) {
+            return AMAP_QPS_LIMIT_TIP;
         }
         return "高德 API 错误：" + info;
     }

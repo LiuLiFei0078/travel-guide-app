@@ -49,6 +49,8 @@
     <view class="card ai-section">
       <view class="sub-title">AI 生成官方路线</view>
       <view class="muted ai-tip">输入想去的地点，搜索高德 POI 并选择，由 AI 自动规划天数、站点顺序和交通方式。</view>
+      <text class="field-helper search-tip">建议一次搜索 3-8 个地点；地点较多时请分批搜索，避免高德接口限流。</text>
+      <text v-if="!cleanCityName" class="field-helper search-tip city-warn">当前为全国搜索，结果可能较多，建议填写城市名缩小范围。</text>
 
       <view v-if="selectedCityIsUnlimited" class="field">
         <view class="label">手动输入城市名</view>
@@ -68,7 +70,7 @@
 
       <view v-if="batchErrorMsg" class="error-tip">{{ batchErrorMsg }}</view>
 
-      <LoadingState v-if="batchSearching" />
+      <view v-if="batchSearching && searchProgressText" class="progress-tip">{{ searchProgressText }}</view>
 
       <view v-if="batchCandidates.length" class="batch-results">
         <view class="sub-title">搜索结果（{{ batchCandidates.length }}）</view>
@@ -209,6 +211,7 @@ export default {
       batchCandidates: [],
       batchSearched: false,
       batchErrorMsg: '',
+      searchProgressText: '',
       cityOptions: [],
       cityIndex: 0,
       preferenceIndex: 0,
@@ -319,27 +322,50 @@ export default {
         .map((s) => s.trim())
         .filter(Boolean)
     },
+    sleep(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms))
+    },
     async batchSearchPlaces() {
       const keywords = this.splitPlaceKeywords()
       if (!keywords.length) {
         this.batchErrorMsg = '请输入想去的地点'
         return
       }
+      if (keywords.length > 10) {
+        this.batchErrorMsg = '一次最多搜索10个地点，请减少地点数量'
+        return
+      }
       this.batchSearching = true
       this.batchSearched = true
       this.batchCandidates = []
       this.batchErrorMsg = ''
+      this.searchProgressText = ''
       const city = this.cleanCityName || ''
       const allResults = []
+      let successCount = 0
+      let failCount = 0
       try {
-        for (const kw of keywords) {
+        for (let i = 0; i < keywords.length; i++) {
+          const kw = keywords[i]
+          this.searchProgressText = `正在搜索 ${i + 1}/${keywords.length}：${kw}`
           try {
             const result = await searchAmapPois({ keyword: kw, city })
             if (result && result.length) {
-              allResults.push(...result)
+              const top = result.slice(0, 5)
+              allResults.push(...top)
             }
+            successCount++
           } catch (e) {
+            failCount++
+            const msg = (e && e.message) || ''
+            if (msg.includes('CUQPS_HAS_EXCEEDED_THE_LIMIT')) {
+              this.batchErrorMsg = '搜索过快已被高德限流，请稍后重试，或减少地点数量'
+              break
+            }
             console.error(`搜索 "${kw}" 失败`, e)
+          }
+          if (i < keywords.length - 1) {
+            await this.sleep(600)
           }
         }
         const seen = new Set()
@@ -349,14 +375,20 @@ export default {
           seen.add(key)
           return true
         })
-        if (!this.batchCandidates.length) {
+        if (!this.batchCandidates.length && !this.batchErrorMsg) {
           this.batchErrorMsg = '未找到相关地点'
         }
+        const summary = `搜索完成，成功 ${successCount} 个，失败 ${failCount} 个`
+        if (failCount > 0) {
+          this.batchErrorMsg = this.batchErrorMsg || summary
+        }
+        uni.showToast({ title: summary, icon: 'none' })
       } catch (error) {
         console.error('批量搜索失败', error)
         this.batchErrorMsg = '高德 Web 服务未配置或搜索失败'
       } finally {
         this.batchSearching = false
+        this.searchProgressText = ''
       }
     },
     isBatchPoiSelected(poi) {
@@ -649,6 +681,24 @@ export default {
   color: #b75443;
   background: #fef2f0;
   font-size: 24rpx;
+}
+
+.progress-tip {
+  display: block;
+  margin-top: 16rpx;
+  padding: 16rpx;
+  border-radius: 12rpx;
+  color: #1f7a6b;
+  background: #e7f3ee;
+  font-size: 24rpx;
+}
+
+.search-tip {
+  margin-top: 4rpx;
+}
+
+.city-warn {
+  color: #b05a36;
 }
 
 .batch-results {
