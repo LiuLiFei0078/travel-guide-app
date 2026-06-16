@@ -31,6 +31,10 @@
       <button class="primary-btn admin-btn" @click="goAdmin">进入管理后台</button>
     </view>
 
+    <view v-if="!currentUser" class="admin-login-entry">
+      <button class="outline-btn admin-login-btn" @click="goAdminLogin">管理员登录</button>
+    </view>
+
     <view class="card note-entry-card">
       <view class="sub-title">我的游记</view>
       <view class="muted admin-tip">发布旅行故事，查看审核状态并管理自己的游记。</view>
@@ -128,6 +132,11 @@ export default {
     goAdmin() {
       uni.navigateTo({
         url: '/pages/admin/index'
+      })
+    },
+    goAdminLogin() {
+      uni.navigateTo({
+        url: '/pages/admin/login'
       })
     },
     goNoteForm() {
@@ -229,6 +238,17 @@ export default {
 
 .admin-btn {
   margin-top: 18rpx;
+}
+
+.admin-login-entry {
+  margin-top: 20rpx;
+}
+
+.admin-login-btn {
+  width: 100%;
+  min-height: 64rpx;
+  margin: 0;
+  font-size: 25rpx;
 }
 
 .note-action-row {

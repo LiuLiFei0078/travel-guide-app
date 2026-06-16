@@ -20,6 +20,7 @@
 - **智能行程规划 MVP**
 - **用户游记 / 用户发布攻略**
 - **后台管理端 Admin MVP**
+- **管理员角色权限 MVP**
 
 ## 智能行程规划
 
@@ -58,7 +59,9 @@
 ## 后台管理端
 
 ### 入口
-前端 -> 我的 -> 管理后台
+- 普通用户登录：前端 -> 我的 -> 登录
+- 管理员登录：前端 -> 我的 -> 管理员登录，或访问 `/pages/admin/login`
+- 管理后台：管理员登录后 -> 我的 -> 管理后台
 
 默认注册用户为普通用户，只有 `role = 'admin'` 的用户登录后才会显示管理后台入口。
 
@@ -72,6 +75,8 @@
 
 ### 说明
 - 当前后台使用 MVP 级别的 `role` 简单控制，生产环境需要使用 JWT / Spring Security 做真正鉴权
+- 管理员登录页复用现有 `/api/users/login` 接口，只是在前端额外校验 `role`
+- 普通用户即使在管理员登录页登录，也会提示无管理员权限，不能进入后台
 - 图片字段使用 URL 输入，可用 picsum 随机图作为演示
 
 ### 管理员初始化
@@ -92,10 +97,19 @@ UPDATE `user` SET `role` = 'admin' WHERE `username` = '你的用户名';
 
 请查看 [docs/本地运行说明.md](docs/本地运行说明.md)。
 
+## 文档索引
+
+- [本地运行说明](docs/本地运行说明.md)
+- [接口清单](docs/接口清单.md)
+- [演示流程](docs/演示流程.md)
+- [项目总结](docs/项目总结.md)
+- [需求文档](docs/旅游攻略App需求文档.md)
+
 ## 接口文档
 
 - Knife4j：http://localhost:8080/doc.html
 - Swagger：http://localhost:8080/swagger-ui.html
+- 前端首页：http://localhost:5173/
 - 首页接口：http://localhost:8080/api/home
 - 搜索接口：http://localhost:8080/api/search?keyword=北京
 - 智能规划选项：http://localhost:8080/api/trip-planner/options

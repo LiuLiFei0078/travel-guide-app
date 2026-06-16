@@ -2,8 +2,8 @@ import { isAdmin, isLogin } from './auth'
 
 export function requireAdmin() {
   if (!isLogin()) {
-    uni.showToast({ title: '请先登录', icon: 'none' })
-    uni.navigateTo({ url: '/pages/user/login' })
+    uni.showToast({ title: '请先登录管理员账号', icon: 'none' })
+    uni.navigateTo({ url: '/pages/admin/login' })
     return false
   }
 
