@@ -9,3 +9,7 @@ unpackage/
 .hbuilderx/
 .DS_Store
 project.private.config.json
+.env.local
+.env.*.local
+frontend/.env.local
+frontend/.env.*.local

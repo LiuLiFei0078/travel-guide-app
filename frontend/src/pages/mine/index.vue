@@ -50,9 +50,15 @@
     </view>
     <LoadingState v-else-if="loading" />
     <view v-else>
-      <view v-for="item in favorites" :key="item.id" class="card favorite-card">
-        <view class="sub-title">{{ typeText(item.targetType) }} #{{ item.targetId }}</view>
-        <view class="muted">收藏时间：{{ item.createdTime || '暂无' }}</view>
+      <view v-for="item in favorites" :key="item.id" class="card favorite-card" @click="goFavoriteDetail(item)">
+        <view class="favorite-main">
+          <view>
+            <view class="sub-title">{{ typeText(item.targetType) }} #{{ item.targetId }}</view>
+            <view class="muted">收藏时间：{{ item.createdTime || '暂无' }}</view>
+            <view class="detail-link">查看详情</view>
+          </view>
+          <button class="outline-btn cancel-favorite-btn" @click.stop="cancelFavorite(item)">取消收藏</button>
+        </view>
       </view>
       <EmptyState v-if="!favorites.length" text="暂无收藏" />
     </view>
@@ -60,7 +66,7 @@
 </template>
 
 <script>
-import { getFavorites } from '../../api/favorite'
+import { getFavorites, removeFavorite } from '../../api/favorite'
 import EmptyState from '../../components/EmptyState.vue'
 import LoadingState from '../../components/LoadingState.vue'
 import SectionTitle from '../../components/SectionTitle.vue'
@@ -165,11 +171,46 @@ export default {
       this.favorites = []
       uni.showToast({ title: '已退出登录', icon: 'none' })
     },
+    goFavoriteDetail(item) {
+      const map = {
+        spot: '/pages/spot/detail',
+        guide: '/pages/guide/detail',
+        route: '/pages/route/detail',
+        note: '/pages/note/detail',
+        'user-note': '/pages/note/detail'
+      }
+      const path = map[item.targetType]
+      if (!path) {
+        uni.showToast({ title: '暂不支持查看该类型内容', icon: 'none' })
+        return
+      }
+      uni.navigateTo({
+        url: `${path}?id=${item.targetId}`
+      })
+    },
+    async cancelFavorite(item) {
+      if (!this.currentUser) {
+        return
+      }
+      try {
+        await removeFavorite({
+          userId: this.currentUser.id,
+          targetId: item.targetId,
+          targetType: item.targetType
+        })
+        this.favorites = this.favorites.filter((favorite) => favorite.id !== item.id)
+        uni.showToast({ title: '已取消收藏', icon: 'none' })
+      } catch (error) {
+        console.error(error)
+      }
+    },
     typeText(type) {
       const map = {
         spot: '景点',
         guide: '攻略',
-        route: '路线'
+        route: '路线',
+        note: '游记',
+        'user-note': '游记'
       }
       return map[type] || type || '收藏'
     }
@@ -222,6 +263,28 @@ export default {
 
 .favorite-card {
   margin-bottom: 18rpx;
+}
+
+.favorite-main {
+  display: flex;
+  gap: 18rpx;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.detail-link {
+  margin-top: 10rpx;
+  color: #1f7a6b;
+  font-size: 24rpx;
+  font-weight: 700;
+}
+
+.cancel-favorite-btn {
+  flex: 0 0 auto;
+  min-height: 60rpx;
+  margin: 0;
+  padding: 0 22rpx;
+  font-size: 24rpx;
 }
 
 .admin-entry-card {

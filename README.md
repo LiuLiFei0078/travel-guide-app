@@ -109,6 +109,25 @@ source sql/user-role.sql;
 UPDATE `user` SET `role` = 'admin' WHERE `username` = '你的用户名';
 ```
 
+## 路线详情地图
+
+路线详情页支持地图化路线展示：
+
+- 未配置高德地图 Key 时，自动使用前端模拟路线图，不影响路线详情、站点、交通方式和打卡位展示
+- 配置高德地图 Web JS API Key 后，H5 页面会加载真实高德地图，展示景点 marker、顺序连线和相邻站点路线规划
+- 路线详情页支持彩色 marker、点击 marker 弹出 InfoWindow 景点卡片和交通路线规划
+- 支持打车/驾车、公交/地铁、步行、骑行四种交通方式，规划失败时自动显示默认交通建议
+
+本地启用高德地图示例：
+
+```text
+frontend/.env.local
+VITE_AMAP_JS_KEY=你的高德Web JS API Key
+VITE_AMAP_SECURITY_JS_CODE=你的高德securityJsCode
+```
+
+不要提交 `frontend/.env.local`，也不要把真实高德 Key 写入源码或文档。当前真实地图能力仅面向 H5 本地演示，App 原生打包可能需要后续适配。
+
 ## 本地运行
 
 请查看 [docs/本地运行说明.md](docs/本地运行说明.md)。
