@@ -11,7 +11,6 @@
           </picker>
           <button class="outline-btn small-btn" @click="openCreateCityModal">新增城市</button>
         </view>
-        <input v-model="form.cityId" class="input" type="number" placeholder="cityId" />
       </view>
       <view class="field">
         <view class="label">路线标题 <text class="required">*</text></view>
@@ -320,6 +319,12 @@ export default {
       if (city.isUnlimited) return city.name
       return `${city.name}（ID ${city.id}）`
     },
+    selectedCity() {
+      return this.cityOptions[this.cityIndex] || null
+    },
+    isValidSelectedCity() {
+      return this.selectedCity && !this.selectedCity.isUnlimited && this.selectedCity.id != null
+    },
     cleanCityName() {
       return this.aiSearchCityName ? this.aiSearchCityName.trim() : ''
     },
@@ -333,8 +338,12 @@ export default {
     await this.loadCities()
     if (this.id) {
       await this.loadDetail()
-    } else if (this.cityOptions.length) {
-      this.form.cityId = this.cityOptions[0].id
+    } else {
+      const firstRealCity = this.cityOptions.find((c) => !c.isUnlimited)
+      if (firstRealCity) {
+        this.cityIndex = this.cityOptions.indexOf(firstRealCity)
+        this.form.cityId = firstRealCity.id
+      }
     }
   },
   methods: {
@@ -732,9 +741,21 @@ export default {
         uni.showToast({ title: '请选择游玩天数', icon: 'none' })
         return
       }
+      if (this.selectedCityIsUnlimited || !this.isValidSelectedCity) {
+        uni.showToast({ title: '请选择一个数据库城市作为所属城市', icon: 'none' })
+        return
+      }
       if (this.aiGenerating) {
         return
       }
+
+      console.log('[Admin路线] 当前所属城市', {
+        cityIndex: this.cityIndex,
+        selectedCity: this.selectedCity,
+        formCityId: this.form.cityId,
+        aiSearchCityName: this.aiSearchCityName
+      })
+
       this.aiGenerating = true
       this.aiResult = null
       try {
@@ -817,12 +838,21 @@ export default {
         return
       }
       if (!this.aiResult) return
+      if (this.selectedCityIsUnlimited || !this.isValidSelectedCity) {
+        uni.showToast({ title: '请选择一个数据库城市作为所属城市', icon: 'none' })
+        return
+      }
+      const cityId = normalizeNumber(this.form.cityId)
+      if (!cityId) {
+        uni.showToast({ title: '请选择所属城市', icon: 'none' })
+        return
+      }
       this.aiSaving = true
       try {
         const result = await saveOfficialRouteFromAi({
           adminUserId: user.id,
           title: this.aiResult.title,
-          cityId: normalizeNumber(this.form.cityId),
+          cityId,
           cityName: this.aiResult.cityName || this.cleanCityName,
           days: this.aiResult.days,
           summary: this.aiResult.summary || '',
