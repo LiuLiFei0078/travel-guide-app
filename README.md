@@ -154,7 +154,8 @@ VITE_AMAP_SECURITY_JS_CODE=你的高德securityJsCode
 
 ### 说明
 - 未配置高德 Web 服务 Key 时，接口会返回明确失败信息，不会 500
-- 前端地图 JS API Key 和后端 Web 服务 Key 是两类配置，分别使用
+- 前端地图 JS API Key（`VITE_AMAP_JS_KEY`）和后端 Web 服务 Key（`AMAP_WEB_SERVICE_KEY`）是两类配置，分别使用
+- **后端 `AMAP_WEB_SERVICE_KEY` 必须使用高德控制台的"Web服务"类型 Key，不能使用"Web端(JS API)"类型 Key，否则会返回 USERKEY_PLAT_NOMATCH 错误**
 
 本地启用示例：
 
@@ -178,8 +179,10 @@ mvn spring-boot:run
 
 ### 能力
 - 用户输入城市、天数、多个想去地点、偏好、节奏、交通方式偏好、额外要求
+- **支持"不限城市/全国搜索"：选择不限城市时，cityName 传空字符串，高德 POI 搜索 city 参数为空，实现全国范围搜索**
 - 后端通过高德 Web 服务搜索真实 POI（需要配置 `AMAP_WEB_SERVICE_KEY`）
 - 后端通过高德 planRoute 获取相邻站点的交通参考
+- 多个地点关键词支持按空格、逗号、顿号、分号、换行、斜杠、竖线分隔，后端自动拆分后逐个搜索，不拼成超长 keyword
 - 后端调用 DeepSeek 基于真实 POI 和交通参考生成路线
 - 返回结构包含 `dailyPlans`、`allStops`、`transfers`
 - DeepSeek 不可用时自动回退到规则版生成，返回 `source="rule-fallback"`

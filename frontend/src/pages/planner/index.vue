@@ -15,6 +15,12 @@
         <text v-if="!cityOptions.length && !loadingCities" class="field-tip">暂无可选城市，请先在后台添加城市。</text>
       </view>
 
+      <view v-if="selectedCity && selectedCity.isUnlimited" class="field">
+        <text class="field-label">意向地点</text>
+        <textarea v-model="placeKeywords" class="textarea" placeholder="请输入想去的地点，多个地点用空格、逗号或顿号分隔，如：桃花源旅游区 柳叶湖旅游度假区 常德河街" />
+        <text class="field-tip">不限城市时将使用 AI 开放式规划，需要提供意向地点。</text>
+      </view>
+
       <view class="field">
         <text class="field-label">旅行天数</text>
         <picker mode="selector" :range="dayOptions" :value="dayIndex" @change="onDayChange">
@@ -119,7 +125,7 @@
 
 <script>
 import { getCityList } from '../../api/city'
-import { generateTripPlan, getTripPlannerOptions } from '../../api/tripPlanner'
+import { generateTripPlan, getTripPlannerOptions, generateOpenTripPlan } from '../../api/tripPlanner'
 import { saveUserRoutePlanFromAi } from '../../api/userRoutePlan'
 import EmptyState from '../../components/EmptyState.vue'
 import { getCurrentUserId } from '../../utils/auth'
@@ -159,15 +165,24 @@ export default {
       generating: false,
       saving: false,
       savedPlanId: null,
-      plan: null
+      plan: null,
+      placeKeywords: ''
     }
   },
   computed: {
     selectedCity() {
+      if (this.cityIndex === 0) {
+        return { name: '不限城市', id: null, isUnlimited: true }
+      }
       return this.cityOptions[this.cityIndex] || null
     },
     selectedCityName() {
       return this.selectedCity ? this.selectedCity.name : ''
+    },
+    selectedCityNameForApi() {
+      if (!this.selectedCity) return ''
+      if (this.selectedCity.isUnlimited) return ''
+      return this.selectedCity.name || ''
     },
     days() {
       return this.dayOptions[this.dayIndex] || 2
@@ -203,7 +218,8 @@ export default {
           status: 1
         })
         this.cityOptions = data.records || []
-        this.cityIndex = this.cityOptions.length ? 0 : -1
+        this.cityOptions.unshift({ id: null, name: '不限城市 / 全国搜索' })
+        this.cityIndex = 0
       } catch (error) {
         console.error(error)
         this.cityOptions = []
@@ -233,6 +249,10 @@ export default {
         uni.showToast({ title: '请选择城市', icon: 'none' })
         return false
       }
+      if (this.selectedCity.isUnlimited && !this.placeKeywords.trim()) {
+        uni.showToast({ title: '不限城市时请输入意向地点', icon: 'none' })
+        return false
+      }
       if (!this.days || this.days < 1 || this.days > 7) {
         uni.showToast({ title: '旅行天数必须为 1 到 7 天', icon: 'none' })
         return false
@@ -246,12 +266,27 @@ export default {
 
       this.generating = true
       try {
-        const plan = await generateTripPlan({
-          cityId: this.selectedCity.id,
-          days: this.days,
-          pace: this.selectedPace.value || 'normal',
-          preferences: this.selectedPreferences.length ? this.selectedPreferences : ['classic']
-        })
+        let plan
+        if (this.selectedCity.isUnlimited) {
+          plan = await generateOpenTripPlan({
+            userId: getCurrentUserId(),
+            cityName: '',
+            days: this.days,
+            placeKeywords: this.placeKeywords
+              ? this.placeKeywords.split(/[\s,，、;；\n/|]+/).filter(Boolean)
+              : [],
+            preferences: this.selectedPreferences.length ? this.selectedPreferences : ['classic'],
+            pace: this.selectedPace.value || 'normal',
+            preferredTransportModes: ['driving', 'transit', 'walking']
+          })
+        } else {
+          plan = await generateTripPlan({
+            cityId: this.selectedCity.id,
+            days: this.days,
+            pace: this.selectedPace.value || 'normal',
+            preferences: this.selectedPreferences.length ? this.selectedPreferences : ['classic']
+          })
+        }
         this.plan = plan
         saveLastTripPlan(plan)
         uni.showToast({ title: '行程已生成', icon: 'none' })

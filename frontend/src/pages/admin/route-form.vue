@@ -52,7 +52,13 @@
 
       <view class="field">
         <view class="label">选择地点</view>
-        <AmapPoiPicker v-model="aiSelectedPois" mode="multiple" :city="selectedCityName" />
+        <AmapPoiPicker v-model="aiSelectedPois" mode="multiple" :city="cleanCityName" />
+      </view>
+
+      <view v-if="selectedCityIsUnlimited" class="field">
+        <view class="label">手动输入城市名</view>
+        <input v-model="manualCityName" class="input" placeholder="如：常德、长沙（用于高德 POI 搜索范围）" />
+        <text class="field-tip">不限城市时可选填，用于限定高德搜索范围。</text>
       </view>
 
       <view v-if="aiSelectedPois && aiSelectedPois.length" class="field-grid">
@@ -155,6 +161,7 @@ export default {
       aiResult: null,
       aiExtraRequirement: '',
       aiTransportModes: ['driving', 'transit', 'walking'],
+      manualCityName: '',
       cityOptions: [],
       cityIndex: 0,
       preferenceIndex: 0,
@@ -187,11 +194,20 @@ export default {
     },
     selectedCityName() {
       const city = this.cityOptions[this.cityIndex]
-      return city ? `${city.name}（ID ${city.id}）` : ''
+      if (!city) return ''
+      if (city.isUnlimited) return city.name
+      return `${city.name}（ID ${city.id}）`
     },
     cleanCityName() {
       const city = this.cityOptions[this.cityIndex]
-      return city ? city.name : ''
+      if (!city || city.isUnlimited) {
+        return this.manualCityName ? this.manualCityName.trim() : ''
+      }
+      return city.name || ''
+    },
+    selectedCityIsUnlimited() {
+      const city = this.cityOptions[this.cityIndex]
+      return city && city.isUnlimited
     }
   },
   async onLoad(options) {
@@ -208,20 +224,25 @@ export default {
       try {
         const data = await getCityList({ page: 1, size: 200, status: 1 })
         this.cityOptions = data.records || []
+        this.cityOptions.unshift({ id: null, name: '不限城市 / 全国搜索', isUnlimited: true })
       } catch (error) {
         console.error(error)
         this.cityOptions = []
       }
     },
     syncCityIndex() {
-      const index = this.cityOptions.findIndex((item) => Number(item.id) === Number(this.form.cityId))
+      const index = this.cityOptions.findIndex(
+        (item) => !item.isUnlimited && Number(item.id) === Number(this.form.cityId)
+      )
       this.cityIndex = index >= 0 ? index : 0
     },
     onCityChange(event) {
       this.cityIndex = Number(event.detail.value)
       const city = this.cityOptions[this.cityIndex]
-      if (city) {
+      if (city && !city.isUnlimited) {
         this.form.cityId = city.id
+      } else {
+        this.form.cityId = ''
       }
     },
     onStatusChange(event) {
@@ -377,7 +398,7 @@ export default {
           adminUserId: user.id,
           title: this.aiResult.title,
           cityId: normalizeNumber(this.form.cityId),
-          cityName: this.aiResult.cityName || this.selectedCityName,
+          cityName: this.aiResult.cityName || this.cleanCityName,
           days: this.aiResult.days,
           summary: this.aiResult.summary || '',
           coverImage: this.form.coverImage || '',

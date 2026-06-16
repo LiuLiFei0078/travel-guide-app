@@ -49,9 +49,10 @@ public class OpenTripPlannerServiceImpl implements OpenTripPlannerService {
 
     private static final List<String> DEFAULT_TRANSPORT_MODES = List.of("driving", "transit", "walking", "bicycling");
 
-    private static final Pattern KEYWORD_SPLITTER = Pattern.compile("[\\s,，、;；\n/]+");
+    private static final Pattern KEYWORD_SPLITTER = Pattern.compile("[\\s,，、;；\n/|]+");
 
-    private static final Set<String> INVALID_CITY_NAMES = Set.of("测试", "全部", "请选择城市", "请选择", "不限");
+    private static final Set<String> INVALID_CITY_NAMES = Set.of(
+            "测试", "测试城市", "全部", "全国", "不限", "不限城市", "请选择城市", "请选择");
 
     private final AmapService amapService;
     private final AmapProperties amapProperties;
