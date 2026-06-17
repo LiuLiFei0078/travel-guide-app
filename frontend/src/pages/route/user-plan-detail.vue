@@ -13,6 +13,7 @@
         <text v-if="detail.createdTime" class="muted time-text">创建时间：{{ detail.createdTime }}</text>
       </view>
 
+      <!-- #ifdef H5 -->
       <view v-if="mapStops.length" class="card map-card">
         <view class="sub-title">路线地图</view>
         <view class="map-debug" v-if="showDebug">
@@ -20,28 +21,12 @@
           <text v-if="errorDetail" class="debug-text" style="margin-top:6rpx;color:#c0392b">error: {{ errorDetail }}</text>
         </view>
         <text class="map-status-text">{{ amapStatusText }}</text>
-
-        <view
-          v-show="mapMode === 'amap'"
-          ref="userPlanAmapWrapper"
-          class="user-plan-amap-wrapper"
-        >
-          <div
-            id="user-plan-amap-container"
-            ref="userPlanAmapContainer"
-            class="user-plan-amap-container"
-          />
+        <view v-show="mapMode === 'amap'" ref="userPlanAmapWrapper" class="user-plan-amap-wrapper">
+          <div id="user-plan-amap-container" ref="userPlanAmapContainer" class="user-plan-amap-container" />
         </view>
-
         <view v-show="mapMode !== 'amap'" class="simulated-map">
           <view class="sim-map-bg">
-            <view
-              v-for="(stop, idx) in mapStops"
-              :key="idx"
-              class="sim-marker"
-              :style="simMarkerStyle(idx)"
-              @click="selectMarker(idx)"
-            >
+            <view v-for="(stop, idx) in mapStops" :key="idx" class="sim-marker" :style="simMarkerStyle(idx)" @click="selectMarker(idx)">
               <view class="sim-marker-dot" :class="{ active: selectedMarker === idx }">{{ idx + 1 }}</view>
               <view class="sim-marker-label">{{ stop.name }}</view>
             </view>
@@ -60,6 +45,15 @@
           </view>
         </view>
       </view>
+      <!-- #endif -->
+      <!-- #ifdef APP-PLUS -->
+      <view class="map-card">
+        <view class="sub-title">路线地图</view>
+        <map v-if="nativeMapReady" class="native-map" :latitude="nativeMapCenter.latitude" :longitude="nativeMapCenter.longitude" :markers="nativeMarkers" :polyline="nativePolylines" :include-points="nativeIncludePoints" :scale="13" show-location />
+        <view v-else-if="mapError" class="map-error">暂无可用地图坐标</view>
+        <view v-else class="map-error">地图加载中...</view>
+      </view>
+      <!-- #endif -->
 
       <view v-for="day in detail.dailyPlans" :key="day.dayNo" class="card day-card">
         <view class="sub-title">{{ day.title }}</view>
@@ -133,6 +127,13 @@ export default {
   },
   data() {
     return {
+      nativeMapCenter: { latitude: 29.031673, longitude: 111.698497 },
+      nativeMarkers: [],
+      nativePolylines: [],
+      nativeIncludePoints: [],
+      nativeMapReady: false,
+      mapError: false,
+      refreshing: false,
       loading: false,
       detail: null,
       mapMode: 'mock',
@@ -183,26 +184,7 @@ export default {
     this.destroyAmap()
   },
   onPullDownRefresh() {
-    const task =
-      this.refreshPage ||
-      this.loadData ||
-      this.loadList ||
-      this.loadDetail ||
-      this.fetchData ||
-      this.getData
-    Promise.resolve(task ? task.call(this) : undefined)
-      .then(() => {
-        if (!task) {
-          uni.showToast({ title: '已刷新', icon: 'success' })
-        }
-      })
-      .catch((error) => {
-        console.error('下拉刷新失败', error)
-        uni.showToast({ title: '刷新失败', icon: 'none' })
-      })
-      .finally(() => {
-        uni.stopPullDownRefresh()
-      })
+    this.refreshPage()
   },
   methods: {
     async loadDetail(id) {
@@ -223,9 +205,14 @@ export default {
       this.loading = true
       try {
         this.detail = await getUserRoutePlanDetail(id, userId)
+        // #ifdef H5
         this.$nextTick(() => {
           this.initMap()
         })
+        // #endif
+        // #ifdef APP-PLUS
+        this.$nextTick(() => { this.initNativeMap() })
+        // #endif
       } catch (error) {
         console.error(error)
       } finally {
@@ -261,6 +248,7 @@ export default {
       const lat = this.getStopLat(stop)
       return lng != null && lat != null && lng !== '' && lat !== ''
     },
+    // #ifdef H5
     isHTMLElement(el) {
       return !!el && typeof el === 'object' && el.nodeType === 1 && typeof el.getBoundingClientRect === 'function'
     },
@@ -520,6 +508,7 @@ export default {
       })
       this.amapInfoWindow.open(this.amapMap, marker.getPosition())
     },
+    // #endif
     destroyAmap() {
       if (this.amapInfoWindow) {
         try { this.amapInfoWindow.close() } catch (e) { /* ignore */ }
@@ -555,6 +544,94 @@ export default {
       uni.navigateTo({
         url: `/pages/spot/detail?id=${id}`
       })
+    },
+    toNumber(value) {
+      const n = Number(value)
+      return Number.isFinite(n) ? n : null
+    },
+    getLng(item) {
+      return this.toNumber(item.longitude ?? item.lng ?? item.amapLng ?? item.lon)
+    },
+    getLat(item) {
+      return this.toNumber(item.latitude ?? item.lat ?? item.amapLat)
+    },
+    getValidStops() {
+      const source = this.mapStops || this.detail?.stops || this.detail?.routeDetails || []
+      return source
+        .map((item, index) => {
+          const longitude = this.getLng(item)
+          const latitude = this.getLat(item)
+          return {
+            id: index + 1,
+            title: item.name || item.spotName || item.title || `第${index + 1}站`,
+            longitude,
+            latitude
+          }
+        })
+        .filter(item => item.longitude && item.latitude)
+    },
+    initNativeMap() {
+      const validStops = this.getValidStops()
+      console.log('[APP原生高德地图] validStops count:', validStops.length)
+      if (!validStops.length) {
+        this.nativeMapReady = false
+        this.mapError = true
+        return
+      }
+      this.nativeMapCenter = { latitude: validStops[0].latitude, longitude: validStops[0].longitude }
+      this.nativeMarkers = validStops.map((item, index) => ({
+        id: item.id,
+        latitude: item.latitude,
+        longitude: item.longitude,
+        title: item.title,
+        iconPath: '/static/map-marker.png',
+        width: 32,
+        height: 32,
+        label: {
+          content: String(index + 1),
+          color: '#ffffff',
+          fontSize: 12,
+          anchorX: -8,
+          anchorY: -32
+        },
+        callout: {
+          content: item.title,
+          color: '#111827',
+          fontSize: 12,
+          borderRadius: 6,
+          padding: 8,
+          display: 'BYCLICK'
+        }
+      }))
+      this.nativeIncludePoints = validStops.map(item => ({
+        latitude: item.latitude,
+        longitude: item.longitude
+      }))
+      this.nativePolylines = validStops.length >= 2
+        ? [{ points: validStops.map(item => ({ latitude: item.latitude, longitude: item.longitude })), color: '#1f7a6b', width: 5, dottedLine: false }]
+        : []
+      this.nativeMapReady = true
+      this.mapError = false
+    },
+    async refreshPage() {
+      if (this.refreshing) return
+      this.refreshing = true
+      try {
+        await this.loadDetail()
+        // #ifdef H5
+        this.$nextTick(() => { this.initMap && this.initMap() })
+        // #endif
+        // #ifdef APP-PLUS
+        this.$nextTick(() => { this.initNativeMap() })
+        // #endif
+        uni.showToast({ title: '已刷新', icon: 'success' })
+      } catch (error) {
+        console.error('刷新失败', error)
+        uni.showToast({ title: '刷新失败', icon: 'none' })
+      } finally {
+        this.refreshing = false
+        uni.stopPullDownRefresh()
+      }
     }
   }
 }
@@ -863,5 +940,30 @@ export default {
   color: #596575;
   font-size: 24rpx;
   line-height: 1.6;
+}
+
+.map-card {
+  margin: 24rpx;
+  background: #fff;
+  border-radius: 18rpx;
+  padding: 20rpx;
+}
+.native-map {
+  width: 100%;
+  height: 520rpx;
+  border-radius: 16rpx;
+  overflow: hidden;
+  background: #f3f4f6;
+}
+.map-error {
+  padding: 40rpx 20rpx;
+  color: #999;
+  font-size: 26rpx;
+  text-align: center;
+}
+.action-row {
+  display: flex;
+  justify-content: flex-end;
+  padding: 16rpx 24rpx;
 }
 </style>

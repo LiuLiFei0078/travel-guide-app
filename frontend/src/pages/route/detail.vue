@@ -23,37 +23,33 @@
       </view>
 
       <SectionTitle title="地图化路线" />
+      <!-- #ifdef H5 -->
       <view v-if="stops.length" class="card amap-card">
         <view class="amap-status" :class="{ success: amapReady, warning: !amapReady }">
           {{ amapStatusText }}
         </view>
         <view v-if="amapKeyConfigured && !amapFailed" id="amap-route-map" class="amap-container" />
       </view>
-
       <view v-if="stops.length && !amapReady" class="card route-map-card">
         <view class="map-fallback-tip">{{ fallbackMapTip }}</view>
         <view class="map-bg" :style="{ height: mapHeight + 'rpx' }">
-          <view
-            v-for="line in routeLines"
-            :key="line.key"
-            class="route-line"
-            :style="line.style"
-          />
-          <view
-            v-for="marker in mapMarkers"
-            :key="marker.key"
-            class="route-marker"
-            :class="{ active: marker.key === selectedStopKey }"
-            :style="{ left: marker.left + '%', top: marker.top + '%' }"
-            @click="selectStop(marker)"
-          >
+          <view v-for="line in routeLines" :key="line.key" class="route-line" :style="line.style" />
+          <view v-for="marker in mapMarkers" :key="marker.key" class="route-marker" :class="{ active: marker.key === selectedStopKey }" :style="{ left: marker.left + '%', top: marker.top + '%' }" @click="selectStop(marker)">
             <view class="marker-dot">{{ marker.order }}</view>
             <view class="marker-label">{{ marker.spotName }}</view>
           </view>
         </view>
         <view class="map-hint">点击标记可定位到站点详情，路线连线表示推荐游玩顺序。</view>
       </view>
-      <EmptyState v-else text="暂无路线明细，请在管理后台添加站点。" />
+      <EmptyState v-else-if="!stops.length" text="暂无路线明细，请在管理后台添加站点。" />
+      <!-- #endif -->
+      <!-- #ifdef APP-PLUS -->
+      <view class="map-card">
+        <map v-if="nativeMapReady" class="native-map" :latitude="nativeMapCenter.latitude" :longitude="nativeMapCenter.longitude" :markers="nativeMarkers" :polyline="nativePolylines" :include-points="nativeIncludePoints" :scale="13" show-location />
+        <view v-else-if="mapError" class="map-error">暂无可用地图坐标</view>
+        <view v-else class="map-error">地图加载中...</view>
+      </view>
+      <!-- #endif -->
 
       <view v-if="stops.length" class="stops-section">
         <SectionTitle title="站点详情" />
@@ -214,6 +210,13 @@ export default {
       currentUserId: null,
       selectedStopKey: '',
       transportSelections: {},
+      nativeMapCenter: { latitude: 29.031673, longitude: 111.698497 },
+      nativeMarkers: [],
+      nativePolylines: [],
+      nativeIncludePoints: [],
+      nativeMapReady: false,
+      mapError: false,
+      refreshing: false,
       transportOptions: [
         {
           type: 'driving',
@@ -324,27 +327,8 @@ export default {
     }
   },
   onPullDownRefresh() {
-    const task =
-      this.refreshPage ||
-      this.loadData ||
-      this.loadList ||
-      this.loadDetail ||
-      this.fetchData ||
-      this.getData
-    Promise.resolve(task ? task.call(this) : undefined)
-      .then(() => {
-        if (!task) {
-          uni.showToast({ title: '已刷新', icon: 'success' })
-        }
-      })
-      .catch((error) => {
-        console.error('下拉刷新失败', error)
-        uni.showToast({ title: '刷新失败', icon: 'none' })
-      })
-      .finally(() => {
-        uni.stopPullDownRefresh()
-      })
-  },
+      this.refreshPage()
+    },
   methods: {
     async loadDetail() {
       this.loading = true
@@ -355,7 +339,12 @@ export default {
         await Promise.all([this.loadCity(), this.enrichStops()])
         this.selectedStopKey = this.stops.length ? this.stops[0].key : ''
         this.$nextTick(() => {
-          this.initAmap()
+          // #ifdef H5
+          this.initAmap && this.initAmap()
+          // #endif
+          // #ifdef APP-PLUS
+          this.initNativeMap()
+          // #endif
         })
         await this.loadFavoriteStatus()
       } catch (error) {
@@ -1014,7 +1003,95 @@ export default {
       uni.navigateTo({
         url: `/pages/spot/detail?id=${id}`
       })
-    }
+    },
+    toNumber(value) {
+      const n = Number(value)
+      return Number.isFinite(n) ? n : null
+    },
+    getLng(item) {
+      return this.toNumber(item.longitude ?? item.lng ?? item.amapLng ?? item.lon)
+    },
+    getLat(item) {
+      return this.toNumber(item.latitude ?? item.lat ?? item.amapLat)
+    },
+    getValidStops() {
+      const source = this.stops || this.detail?.stops || this.detail?.routeDetails || this.routeDetails || []
+      return source
+        .map((item, index) => {
+          const longitude = this.getLng(item)
+          const latitude = this.getLat(item)
+          return {
+            id: index + 1,
+            title: item.name || item.spotName || item.title || item.spotName || `第${index + 1}站`,
+            longitude,
+            latitude
+          }
+        })
+        .filter(item => item.longitude && item.latitude)
+    },
+    initNativeMap() {
+      const validStops = this.getValidStops()
+      console.log('[APP原生高德地图] validStops count:', validStops.length)
+      if (!validStops.length) {
+        this.nativeMapReady = false
+        this.mapError = true
+        return
+      }
+      this.nativeMapCenter = { latitude: validStops[0].latitude, longitude: validStops[0].longitude }
+      this.nativeMarkers = validStops.map((item, index) => ({
+        id: item.id,
+        latitude: item.latitude,
+        longitude: item.longitude,
+        title: item.title,
+        iconPath: '/static/map-marker.png',
+        width: 32,
+        height: 32,
+        label: {
+          content: String(index + 1),
+          color: '#ffffff',
+          fontSize: 12,
+          anchorX: -8,
+          anchorY: -32
+        },
+        callout: {
+          content: item.title,
+          color: '#111827',
+          fontSize: 12,
+          borderRadius: 6,
+          padding: 8,
+          display: 'BYCLICK'
+        }
+      }))
+      this.nativeIncludePoints = validStops.map(item => ({
+        latitude: item.latitude,
+        longitude: item.longitude
+      }))
+      this.nativePolylines = validStops.length >= 2
+        ? [{ points: validStops.map(item => ({ latitude: item.latitude, longitude: item.longitude })), color: '#1f7a6b', width: 5, dottedLine: false }]
+        : []
+      this.nativeMapReady = true
+      this.mapError = false
+    },
+    async refreshPage() {
+      if (this.refreshing) return
+      this.refreshing = true
+      try {
+        await this.loadDetail()
+        // #ifdef H5
+        this.$nextTick(() => { this.initAmap && this.initAmap() })
+        // #endif
+        // #ifdef APP-PLUS
+        this.$nextTick(() => { this.initNativeMap() })
+        // #endif
+        uni.showToast({ title: '已刷新', icon: 'success' })
+      } catch (error) {
+        console.error('刷新失败', error)
+        uni.showToast({ title: '刷新失败', icon: 'none' })
+      } finally {
+        this.refreshing = false
+        uni.stopPullDownRefresh()
+      }
+    },
   }
 }
 </script>
@@ -1647,5 +1724,30 @@ export default {
   color: #596575;
   font-size: 23rpx;
   line-height: 1.45;
+}
+
+.map-card {
+  margin: 24rpx;
+  background: #fff;
+  border-radius: 18rpx;
+  padding: 20rpx;
+}
+.native-map {
+  width: 100%;
+  height: 520rpx;
+  border-radius: 16rpx;
+  overflow: hidden;
+  background: #f3f4f6;
+}
+.map-error {
+  padding: 40rpx 20rpx;
+  color: #999;
+  font-size: 26rpx;
+  text-align: center;
+}
+.action-row {
+  display: flex;
+  justify-content: flex-end;
+  padding: 16rpx 24rpx;
 }
 </style>
