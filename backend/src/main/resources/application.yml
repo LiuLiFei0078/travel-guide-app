@@ -11,6 +11,11 @@ spring:
     username: root
     password: ${MYSQL_PASSWORD:}
 
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 10MB
+
 mybatis-plus:
   mapper-locations: classpath*:/mapper/**/*.xml
   type-aliases-package: com.travel.guide.entity
@@ -45,3 +50,9 @@ logging:
     org.springframework.web: WARN
     org.mybatis: WARN
     com.baomidou.mybatisplus: WARN
+
+app:
+  upload:
+    base-dir: ../uploads
+    image-dir: images
+    max-size-mb: 5

@@ -46,6 +46,8 @@ public class RouteDetail {
 
     private String checkinTip;
 
+    private String imageUrl;
+
     private LocalDateTime createdTime;
 
     private LocalDateTime updatedTime;

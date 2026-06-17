@@ -18,9 +18,10 @@
         <view class="label">封面图 <text class="required">*</text></view>
         <input v-model="form.coverImage" class="input" placeholder="https://..." />
         <view class="image-actions">
+          <button class="outline-btn small-btn" :loading="uploading" @click="uploadCoverImage">{{ uploading ? '上传中...' : '上传图片' }}</button>
           <button class="outline-btn small-btn" @click="fillRandomImage">使用随机图片</button>
         </view>
-        <image v-if="form.coverImage" class="preview" :src="form.coverImage" mode="aspectFill" @error="onImageError" />
+        <image v-if="form.coverImage" class="preview" :src="resolveImageUrl(form.coverImage)" mode="aspectFill" @error="onImageError" />
       </view>
       <view class="field">
         <view class="label">摘要</view>
@@ -56,6 +57,8 @@
 import { getCityList } from '../../api/city'
 import { createGuide, getGuideDetail, updateGuide } from '../../api/guide'
 import { fillDemoImage, normalizeNumber, showError } from '../../utils/admin'
+import { uploadImage } from '../../utils/upload'
+import { resolveImageUrl } from '../../config'
 import AdminPageHeader from '../../components/AdminPageHeader.vue'
 import LoadingState from '../../components/LoadingState.vue'
 
@@ -66,6 +69,7 @@ export default {
       id: '',
       loading: false,
       saving: false,
+      uploading: false,
       cityOptions: [],
       cityIndex: 0,
       form: {
@@ -101,6 +105,7 @@ export default {
     }
   },
   methods: {
+    resolveImageUrl,
     async loadCities() {
       try {
         const data = await getCityList({ page: 1, size: 200, status: 1 })
@@ -127,6 +132,32 @@ export default {
     },
     fillRandomImage() {
       this.form.coverImage = fillDemoImage(Date.now(), 800, 500)
+    },
+    uploadCoverImage() {
+      uni.chooseImage({
+        count: 1,
+        sizeType: ['compressed'],
+        sourceType: ['album', 'camera'],
+        success: (res) => {
+          const filePath = res.tempFilePaths[0]
+          this.uploading = true
+          uni.showLoading({ title: '上传中...' })
+          uploadImage(filePath)
+            .then((data) => {
+              uni.hideLoading()
+              this.form.coverImage = data.url
+              uni.showToast({ title: '上传成功', icon: 'success' })
+            })
+            .catch((err) => {
+              uni.hideLoading()
+              console.error('上传失败', err)
+              uni.showToast({ title: '上传失败', icon: 'none' })
+            })
+            .finally(() => {
+              this.uploading = false
+            })
+        }
+      })
     },
     onImageError() {
       console.log('Image load error')

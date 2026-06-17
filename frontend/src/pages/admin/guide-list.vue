@@ -27,7 +27,7 @@
         <button class="outline-btn retry-btn" @click="loadList">重新加载</button>
       </view>
       <view v-for="item in filteredList" :key="item.id" class="card admin-card">
-        <image v-if="item.coverImage" class="thumb" :src="item.coverImage" mode="aspectFill" />
+        <image v-if="item.coverImage" class="thumb" :src="resolveImageUrl(item.coverImage)" mode="aspectFill" />
         <view class="admin-body">
           <view class="sub-title"><text class="id-tag">#{{ item.id }}</text> {{ item.title || '未命名攻略' }}</view>
           <view class="muted line-clamp">{{ item.summary || '暂无摘要' }}</view>
@@ -56,6 +56,7 @@
 import { getCityList } from '../../api/city'
 import { deleteGuide, getGuideList } from '../../api/guide'
 import { confirmDelete, showError } from '../../utils/admin'
+import { resolveImageUrl } from '../../config'
 import AdminPageHeader from '../../components/AdminPageHeader.vue'
 import EmptyState from '../../components/EmptyState.vue'
 import LoadingState from '../../components/LoadingState.vue'
@@ -99,6 +100,7 @@ export default {
     this.loadList()
   },
   methods: {
+    resolveImageUrl,
     async loadCities() {
       try {
         const data = await getCityList({ page: 1, size: 100, status: 1 })

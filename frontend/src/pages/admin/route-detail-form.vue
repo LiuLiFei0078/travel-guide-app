@@ -47,6 +47,14 @@
         <view class="label">打卡建议</view>
         <input v-model="form.checkinTip" class="input" placeholder="例如：建议上午前往，避开人流" />
       </view>
+      <view class="field">
+        <view class="label">站点图片</view>
+        <input v-model="form.imageUrl" class="input" placeholder="https://... 或留空" />
+        <view class="image-actions">
+          <button class="outline-btn small-btn" :loading="uploading" @click="uploadDetailImage">{{ uploading ? '上传中...' : '上传图片' }}</button>
+        </view>
+        <image v-if="form.imageUrl" class="preview" :src="resolveImageUrl(form.imageUrl)" mode="aspectFill" @error="onImageError" />
+      </view>
       <view class="section-title">交通信息</view>
       <view class="field-grid">
         <view class="field">
@@ -88,6 +96,8 @@
 import { getSpotList } from '../../api/spot'
 import { createRouteDetail, getRouteDetails, updateRouteDetail } from '../../api/route'
 import { normalizeNumber, normalizeNullableNumber, showError } from '../../utils/admin'
+import { uploadImage } from '../../utils/upload'
+import { resolveImageUrl } from '../../config'
 import AmapPoiPicker from '../../components/AmapPoiPicker.vue'
 import AdminPageHeader from '../../components/AdminPageHeader.vue'
 import LoadingState from '../../components/LoadingState.vue'
@@ -100,6 +110,7 @@ export default {
       detailId: '',
       loading: false,
       saving: false,
+      uploading: false,
       selectedPoi: null,
       spotOptions: [],
       spotIndex: 0,
@@ -117,7 +128,8 @@ export default {
         transportDistance: '',
         transportDuration: '',
         transportCost: '',
-        transportSummary: ''
+        transportSummary: '',
+        imageUrl: ''
       },
       transportModeIndex: 0,
       transportModeOptions: ['请选择', 'walking', 'driving', 'bicycling', 'transit']
@@ -149,6 +161,36 @@ export default {
     }
   },
   methods: {
+    resolveImageUrl,
+    uploadDetailImage() {
+      uni.chooseImage({
+        count: 1,
+        sizeType: ['compressed'],
+        sourceType: ['album', 'camera'],
+        success: (res) => {
+          const filePath = res.tempFilePaths[0]
+          this.uploading = true
+          uni.showLoading({ title: '上传中...' })
+          uploadImage(filePath)
+            .then((data) => {
+              uni.hideLoading()
+              this.form.imageUrl = data.url
+              uni.showToast({ title: '上传成功', icon: 'success' })
+            })
+            .catch((err) => {
+              uni.hideLoading()
+              console.error('上传失败', err)
+              uni.showToast({ title: '上传失败', icon: 'none' })
+            })
+            .finally(() => {
+              this.uploading = false
+            })
+        }
+      })
+    },
+    onImageError() {
+      // 图片加载失败，保留占位
+    },
     async loadSpots() {
       try {
         const data = await getSpotList({ page: 1, size: 300, status: 1 })
@@ -200,8 +242,18 @@ export default {
           dayNo: detail.dayNo || '',
           spotId: detail.spotId || '',
           title: detail.title || '',
+          address: detail.address || '',
+          longitude: detail.longitude || '',
+          latitude: detail.latitude || '',
           description: detail.description || '',
-          sort: detail.sort ?? ''
+          checkinTip: detail.checkinTip || '',
+          imageUrl: detail.imageUrl || '',
+          sort: detail.sort ?? '',
+          transportMode: detail.transportMode || '',
+          transportDistance: detail.transportDistance || '',
+          transportDuration: detail.transportDuration || '',
+          transportCost: detail.transportCost || '',
+          transportSummary: detail.transportSummary || ''
         }
         this.syncSpotIndex()
       } catch (error) {
@@ -226,7 +278,8 @@ export default {
         transportDistance: this.form.transportDistance || null,
         transportDuration: this.form.transportDuration || null,
         transportCost: this.form.transportCost || null,
-        transportSummary: this.form.transportSummary || null
+        transportSummary: this.form.transportSummary || null,
+        imageUrl: this.form.imageUrl || null
       }
     },
     validate() {
@@ -357,5 +410,26 @@ export default {
 .block-btn {
   width: 100%;
   margin-top: 20rpx;
+}
+
+.image-actions {
+  display: flex;
+  gap: 12rpx;
+  margin-top: 12rpx;
+}
+
+.small-btn {
+  min-height: 60rpx;
+  margin: 0;
+  padding: 0 20rpx;
+  font-size: 24rpx;
+}
+
+.preview {
+  width: 100%;
+  height: 320rpx;
+  margin-top: 16rpx;
+  border-radius: 14rpx;
+  background: #e6ebf1;
 }
 </style>

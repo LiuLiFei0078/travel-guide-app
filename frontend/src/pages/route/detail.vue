@@ -3,7 +3,7 @@
     <LoadingState v-if="loading" />
     <view v-else-if="route">
       <view class="hero-image">
-        <image v-if="route.coverImage" class="image-fill" :src="route.coverImage" mode="aspectFill" />
+        <image v-if="route.coverImage" class="image-fill" :src="resolveImageUrl(route.coverImage)" mode="aspectFill" />
         <view v-else class="image-fill placeholder">暂无路线封面</view>
       </view>
 
@@ -72,7 +72,7 @@
               <text class="muted">{{ stop.description || '暂无节点说明' }}</text>
             </view>
 
-            <image v-if="stop.image" class="spot-image" :src="stop.image" mode="aspectFill" />
+            <image v-if="stop.image" class="spot-image" :src="resolveImageUrl(stop.image)" mode="aspectFill" />
             <view v-else class="spot-image image-placeholder">暂无景点图片</view>
 
             <view class="info-grid">
@@ -97,7 +97,7 @@
             </view>
 
             <view class="checkin-card">
-              <image v-if="stop.checkinImage" class="checkin-image" :src="stop.checkinImage" mode="aspectFill" />
+              <image v-if="stop.checkinImage" class="checkin-image" :src="resolveImageUrl(stop.checkinImage)" mode="aspectFill" />
               <view class="checkin-body">
                 <view class="checkin-title">{{ stop.spotName }} 推荐打卡位</view>
                 <view v-if="stop.checkinTip" class="checkin-tip">{{ stop.checkinTip }}</view>
@@ -185,6 +185,7 @@ import { getCityDetail } from '../../api/city'
 import { getSpotDetail } from '../../api/spot'
 import { addFavorite, checkFavorite, removeFavorite } from '../../api/favorite'
 import { hasAmapKey, loadAmap } from '../../utils/amapLoader'
+import { resolveImageUrl } from '../../config'
 import EmptyState from '../../components/EmptyState.vue'
 import LoadingState from '../../components/LoadingState.vue'
 import SectionTitle from '../../components/SectionTitle.vue'
@@ -330,6 +331,7 @@ export default {
       this.refreshPage()
     },
   methods: {
+    resolveImageUrl,
     async loadDetail() {
       this.loading = true
       try {
@@ -402,7 +404,7 @@ export default {
         dayCounters[dayNo] = (dayCounters[dayNo] || 0) + 1
         const spot = detail.spotId ? spotMap[detail.spotId] : null
         const spotName = spot?.name || detail.title || `路线站点 ${index + 1}`
-        const image = detail.coverImage || detail.imageUrl || spot?.coverImage || ''
+        const image = detail.imageUrl || detail.coverImage || spot?.coverImage || ''
         const key = `${detail.id || index}-${detail.spotId || 'custom'}`
         const hasAmapPoi = !detail.spotId && !!detail.amapPoiId
         const lon = this.numberValue(spot?.longitude ?? spot?.lng ?? detail.longitude)
@@ -739,7 +741,7 @@ export default {
       }, 0)
     },
     infoWindowContent(stop) {
-      const image = stop.image || stop.checkinImage || DEFAULT_CHECKIN_IMAGE
+      const image = this.resolveImageUrl(stop.image || stop.checkinImage) || DEFAULT_CHECKIN_IMAGE
       const desc = this.truncateText(stop.spotDescription || stop.description || '暂无景点简介', 72)
       const checkin = stop.checkinTip || '建议选择景点入口、标志性建筑或视野开阔处拍照。'
       const amapTag = stop.amapSource ? '<div class="map-info-amap">来自高德地图地点</div>' : ''

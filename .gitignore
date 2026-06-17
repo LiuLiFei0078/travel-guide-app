@@ -14,3 +14,6 @@ project.private.config.json
 frontend/.env.local
 frontend/.env.*.local
 docs/tasks/
+uploads/
+backend/uploads/
+frontend/uploads/

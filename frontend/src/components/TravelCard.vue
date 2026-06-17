@@ -1,7 +1,7 @@
 <template>
   <view class="travel-card" @click="$emit('click')">
     <view class="cover">
-      <image v-if="image && !broken" class="cover-image" :src="image" mode="aspectFill" @error="broken = true" />
+      <image v-if="image && !broken" class="cover-image" :src="resolvedImage" mode="aspectFill" @error="broken = true" />
       <view v-else class="cover-placeholder">暂无图片</view>
     </view>
     <view class="card-body">
@@ -13,6 +13,8 @@
 </template>
 
 <script>
+import { resolveImageUrl } from '../config'
+
 export default {
   name: 'TravelCard',
   props: {
@@ -37,6 +39,11 @@ export default {
   data() {
     return {
       broken: false
+    }
+  },
+  computed: {
+    resolvedImage() {
+      return resolveImageUrl(this.image)
     }
   },
   watch: {

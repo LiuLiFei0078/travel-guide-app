@@ -43,6 +43,7 @@
               <view class="sub-title"><text class="id-tag">#{{ item.id }}</text> {{ item.title || '路线节点' }}</view>
               <view class="sort-badge">排序：{{ item.sort || 0 }}</view>
             </view>
+            <image v-if="item.imageUrl" class="detail-thumb" :src="resolveImageUrl(item.imageUrl)" mode="aspectFill" />
             <view class="muted">景点：{{ getSpotName(item.spotId) }}</view>
             <view class="muted">{{ item.description || '暂无说明' }}</view>
             <view class="action-row">
@@ -67,6 +68,7 @@ import { getSpotList } from '../../api/spot'
 import { getRouteDetail } from '../../api/route'
 import { deleteRouteDetail, getRouteDetails } from '../../api/route'
 import { confirmDelete, showError } from '../../utils/admin'
+import { resolveImageUrl } from '../../config'
 import AdminPageHeader from '../../components/AdminPageHeader.vue'
 import EmptyState from '../../components/EmptyState.vue'
 import LoadingState from '../../components/LoadingState.vue'
@@ -135,6 +137,7 @@ export default {
     await this.loadList()
   },
   methods: {
+    resolveImageUrl,
     async loadSpots() {
       try {
         const data = await getSpotList({ page: 1, size: 200, status: 1 })
@@ -336,6 +339,14 @@ export default {
 .sort-badge {
   color: #7d8794;
   font-size: 24rpx;
+}
+
+.detail-thumb {
+  width: 100%;
+  height: 240rpx;
+  margin-bottom: 12rpx;
+  border-radius: 12rpx;
+  background: #e6ebf1;
 }
 
 .action-row {
