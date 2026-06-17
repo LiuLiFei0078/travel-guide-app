@@ -15,8 +15,14 @@
 
       <view v-if="mapStops.length" class="card map-card">
         <view class="sub-title">路线地图</view>
-        <text v-if="mapError" class="map-status-text">{{ amapStatusText }}</text>
-        <view v-if="mapError" class="simulated-map">
+        <view class="map-debug" v-if="showDebug">
+          <text class="debug-text">amapKeyReady: {{ amapKeyConfigured }} | stops: {{ stopsCount }} | validStops: {{ validMapStopsCount }} | mode: {{ mapMode }}</text>
+        </view>
+        <text class="map-status-text">{{ amapStatusText }}</text>
+
+        <view v-show="mapMode === 'amap'" id="user-plan-amap-container" class="amap-container" />
+
+        <view v-show="mapMode !== 'amap'" class="simulated-map">
           <view class="sim-map-bg">
             <view
               v-for="(stop, idx) in mapStops"
@@ -42,7 +48,6 @@
             </view>
           </view>
         </view>
-        <view v-else id="user-plan-amap-container" class="amap-container" />
       </view>
 
       <view v-for="day in detail.dailyPlans" :key="day.dayNo" class="card day-card">
@@ -119,17 +124,21 @@ export default {
     return {
       loading: false,
       detail: null,
-      mapError: true,
+      mapMode: 'mock',
       amapKeyConfigured: hasAmapKey(),
       amapStatusText: hasAmapKey() ? '高德地图加载中...' : '未配置高德地图 Key，当前使用模拟路线图',
       selectedMarker: 0,
       amapMap: null,
       amapMarkers: [],
       amapPolyline: null,
-      amapInfoWindow: null
+      amapInfoWindow: null,
+      showDebug: true
     }
   },
   computed: {
+    stopsCount() {
+      return this.detail && this.detail.stops ? this.detail.stops.length : 0
+    },
     mapStops() {
       if (!this.detail || !this.detail.stops) return []
       return this.detail.stops.filter((s) => this.hasValidCoordinate(s))
@@ -143,6 +152,9 @@ export default {
           const lat = parseFloat(this.getStopLat(s))
           return !isNaN(lng) && !isNaN(lat) && lng >= -180 && lng <= 180 && lat >= -90 && lat <= 90
         })
+    },
+    validMapStopsCount() {
+      return this.validMapStops.length
     }
   },
   onLoad(options) {
@@ -184,19 +196,25 @@ export default {
     },
     getStopLng(stop) {
       if (!stop) return null
-      const val = stop.longitude ?? stop.lng ?? stop.lon ?? (stop.location ? stop.location.lng : null)
-      if (typeof stop.location === 'string' && stop.location.includes(',')) {
-        const parts = stop.location.split(',')
-        return parts[0]
+      let val = stop.longitude ?? stop.lng ?? stop.lon ?? stop.amapLongitude ?? stop.poiLongitude ?? null
+      if (val == null && stop.location) {
+        if (typeof stop.location === 'string' && stop.location.includes(',')) {
+          val = stop.location.split(',')[0]
+        } else if (typeof stop.location === 'object') {
+          val = stop.location.lng ?? stop.location.longitude ?? null
+        }
       }
       return val
     },
     getStopLat(stop) {
       if (!stop) return null
-      const val = stop.latitude ?? stop.lat ?? (stop.location ? stop.location.lat : null)
-      if (typeof stop.location === 'string' && stop.location.includes(',')) {
-        const parts = stop.location.split(',')
-        return parts[1]
+      let val = stop.latitude ?? stop.lat ?? stop.amapLatitude ?? stop.poiLatitude ?? null
+      if (val == null && stop.location) {
+        if (typeof stop.location === 'string' && stop.location.includes(',')) {
+          val = stop.location.split(',')[1]
+        } else if (typeof stop.location === 'object') {
+          val = stop.location.lat ?? stop.location.latitude ?? null
+        }
       }
       return val
     },
@@ -206,8 +224,35 @@ export default {
       return lng != null && lat != null && lng !== '' && lat !== ''
     },
     async initMap() {
-      this.mapError = true
+      this.mapMode = 'mock'
       this.amapStatusText = this.amapKeyConfigured ? '高德地图加载中...' : '未配置高德地图 Key，当前使用模拟路线图'
+
+      console.log('[我的AI路线地图诊断]', {
+        hasAmapKey: hasAmapKey(),
+        stopsCount: this.stopsCount,
+        firstStop: this.detail && this.detail.stops && this.detail.stops[0]
+          ? {
+              name: this.detail.stops[0].name,
+              longitude: this.detail.stops[0].longitude,
+              latitude: this.detail.stops[0].latitude,
+              lng: this.detail.stops[0].lng,
+              lat: this.detail.stops[0].lat,
+              location: this.detail.stops[0].location,
+              hasValidCoord: this.hasValidCoordinate(this.detail.stops[0]),
+              resolvedLng: this.getStopLng(this.detail.stops[0]),
+              resolvedLat: this.getStopLat(this.detail.stops[0])
+            }
+          : null,
+        validMapStopsCount: this.validMapStopsCount,
+        validMapStops: this.validMapStops.slice(0, 3).map((s) => ({
+          name: s.name,
+          lng: this.getStopLng(s),
+          lat: this.getStopLat(s)
+        })),
+        mapMode: this.mapMode,
+        mapStatusText: this.amapStatusText
+      })
+
       if (!this.amapKeyConfigured) {
         return
       }
@@ -222,6 +267,7 @@ export default {
         const container = document.getElementById('user-plan-amap-container')
         if (!container) {
           console.warn('[AI路线详情] 地图容器不存在，回退模拟地图')
+          this.amapStatusText = '地图容器未就绪，当前使用模拟路线图'
           return
         }
         this.amapMap = new AMap.Map(container, {
@@ -238,14 +284,14 @@ export default {
         if (this.amapMarkers.length > 1) {
           this.amapMap.setFitView(this.amapMarkers)
         }
-        this.mapError = false
-        const missingCount = this.mapStops.length - validStops.length
+        this.mapMode = 'amap'
+        const missingCount = this.stopsCount - validStops.length
         this.amapStatusText = missingCount > 0
           ? `高德地图已启用，${missingCount} 个站点缺少坐标`
           : ''
       } catch (error) {
         console.warn('[AI路线详情] 高德地图加载失败，使用模拟地图：', error?.message || error)
-        this.mapError = true
+        this.mapMode = 'mock'
         this.amapStatusText = '高德地图加载失败，当前使用模拟路线图'
       }
     },
@@ -392,6 +438,21 @@ export default {
 
 .map-card {
   margin-bottom: 24rpx;
+}
+
+.map-debug {
+  padding: 12rpx 16rpx;
+  margin-top: 12rpx;
+  border-radius: 8rpx;
+  background: #fef9e7;
+  border: 1rpx solid #f9e79f;
+}
+
+.debug-text {
+  color: #7d6608;
+  font-size: 21rpx;
+  word-break: break-all;
+  line-height: 1.5;
 }
 
 .map-status-text {
