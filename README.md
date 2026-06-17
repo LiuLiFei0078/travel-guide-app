@@ -232,6 +232,47 @@ mvn spring-boot:run
 - 未登录时提示先登录
 - 不存在 DB 层面的用户身份校验，仅通过 userId 参数区分
 
+## APK / 真机调试
+
+APK 安装到手机后，`localhost` 指向手机自身，无法访问电脑上的后端。打包前需要配置前端 API 地址为电脑局域网 IP。
+
+### 前置条件
+
+1. 电脑和手机连接同一个局域网（同一 Wi-Fi）。
+2. 后端 Spring Boot 运行在电脑上。
+3. Windows 查看电脑局域网 IP：`ipconfig`，找 WLAN 或以太网 IPv4 地址。
+
+### 配置步骤
+
+1. 复制环境变量示例文件：
+
+```powershell
+cd F:\projects\travel-guide-app\frontend
+copy .env.example .env.local
+```
+
+2. 编辑 `frontend/.env.local`，将 `VITE_API_BASE_URL` 改为电脑局域网 IP：
+
+```env
+VITE_API_BASE_URL=http://你的电脑局域网IP:8080
+VITE_AMAP_JS_KEY=你的高德Web JS API Key
+VITE_AMAP_SECURITY_JS_CODE=你的高德securityJsCode
+```
+
+3. 先验证手机能访问后端：手机浏览器访问 `http://你的电脑局域网IP:8080/api/home`，应看到 JSON 返回。
+
+4. 如果手机访问不到，检查 Windows 防火墙是否放行 8080 端口。
+
+5. 验证通过后再打包 APK / 安装到手机。
+
+### 说明
+
+- 不要把局域网 IP 写死到源码，只配置在 `.env.local`（不提交 Git）。
+- H5 开发时 `VITE_API_BASE_URL` 默认 `http://localhost:8080`，无需额外配置。
+- 前端高德地图 JS Key 配置在 `VITE_AMAP_JS_KEY` / `VITE_AMAP_SECURITY_JS_CODE`。
+- 后端高德 Web 服务 Key 配置在 IDEA 后端运行环境变量 `AMAP_WEB_SERVICE_KEY`。
+- DeepSeek Key 配置在 IDEA 后端运行环境变量 `AI_API_KEY`。
+
 ## 本地运行
 
 请查看 [docs/本地运行说明.md](docs/本地运行说明.md)。
