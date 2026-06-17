@@ -48,10 +48,25 @@ export function loadAmap() {
     }
   }
 
+  const keyPrefix = key.length > 4 ? key.slice(0, 4) + '***' : '***'
+  console.log('[amapLoader] 开始加载高德 JS API', {
+    hasKey: true,
+    keyPrefix,
+    hasSecurityJsCode: Boolean(securityJsCode)
+  })
+
   amapPromise = new Promise((resolve, reject) => {
     const existingScript = document.getElementById(AMAP_SCRIPT_ID)
     if (existingScript) {
-      existingScript.addEventListener('load', () => resolve(window.AMap))
+      const onLoad = () => {
+        if (window.AMap) {
+          resolve(window.AMap)
+          return
+        }
+        console.warn('[amapLoader] script 已存在但 window.AMap 不存在，请检查 Web端(JS API) Key、securityJsCode、域名白名单')
+        reject(new Error('高德地图初始化失败'))
+      }
+      existingScript.addEventListener('load', onLoad)
       existingScript.addEventListener('error', () => reject(new Error('高德地图脚本加载失败')))
       return
     }
@@ -62,12 +77,25 @@ export function loadAmap() {
     script.src = `https://webapi.amap.com/maps?v=2.0&key=${encodeURIComponent(key)}&plugin=${AMAP_PLUGINS.join(',')}`
     script.onload = () => {
       if (window.AMap) {
+        console.log('[amapLoader] 高德 JS API 加载成功')
         resolve(window.AMap)
         return
       }
+      console.warn('[amapLoader] 脚本加载完成但 window.AMap 不存在，请检查 Web端(JS API) Key、securityJsCode、域名白名单')
       reject(new Error('高德地图初始化失败'))
     }
-    script.onerror = () => reject(new Error('高德地图脚本加载失败'))
+    script.onerror = (event) => {
+      console.warn('[amapLoader] 脚本加载失败', {
+        hasKey: true,
+        keyPrefix,
+        hasSecurityJsCode: Boolean(securityJsCode),
+        eventType: event && event.type
+      })
+      if (!securityJsCode) {
+        console.warn('[amapLoader] 未配置 VITE_AMAP_SECURITY_JS_CODE，高德 JS API 2.0 可能需要此配置')
+      }
+      reject(new Error('高德地图脚本加载失败'))
+    }
     document.head.appendChild(script)
   }).catch((error) => {
     amapPromise = null

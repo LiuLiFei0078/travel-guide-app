@@ -225,7 +225,7 @@ export default {
     },
     async initMap() {
       this.mapMode = 'mock'
-      this.amapStatusText = this.amapKeyConfigured ? '高德地图加载中...' : '未配置高德地图 Key，当前使用模拟路线图'
+      this.amapStatusText = ''
 
       console.log('[我的AI路线地图诊断]', {
         hasAmapKey: hasAmapKey(),
@@ -248,12 +248,11 @@ export default {
           name: s.name,
           lng: this.getStopLng(s),
           lat: this.getStopLat(s)
-        })),
-        mapMode: this.mapMode,
-        mapStatusText: this.amapStatusText
+        }))
       })
 
       if (!this.amapKeyConfigured) {
+        this.amapStatusText = '未配置高德地图 Key，当前使用模拟路线图'
         return
       }
       const validStops = this.validMapStops
@@ -261,15 +260,39 @@ export default {
         this.amapStatusText = '有效坐标不足，当前使用模拟路线图'
         return
       }
+
+      // 先让容器显示（v-show="mapMode === 'amap'"），再初始化高德地图
+      this.mapMode = 'amap'
+      this.amapStatusText = '高德地图加载中...'
+      await this.$nextTick()
+
       try {
         const AMap = await loadAmap()
         this.destroyAmap()
+
         const container = document.getElementById('user-plan-amap-container')
         if (!container) {
-          console.warn('[AI路线详情] 地图容器不存在，回退模拟地图')
+          console.warn('[AI路线详情] AMap 容器不存在')
+          this.mapMode = 'mock'
           this.amapStatusText = '地图容器未就绪，当前使用模拟路线图'
           return
         }
+
+        const cw = container.offsetWidth
+        const ch = container.offsetHeight
+        if (cw === 0 || ch === 0) {
+          console.warn('[AI路线详情] AMap 容器宽高为 0', { offsetWidth: cw, offsetHeight: ch })
+          // 延迟重试一次
+          await this.sleep(300)
+          const cw2 = container.offsetWidth
+          const ch2 = container.offsetHeight
+          if (cw2 === 0 || ch2 === 0) {
+            this.mapMode = 'mock'
+            this.amapStatusText = '高德地图容器尺寸为 0，当前使用模拟路线图'
+            return
+          }
+        }
+
         this.amapMap = new AMap.Map(container, {
           zoom: 12,
           resizeEnable: true,
@@ -279,21 +302,31 @@ export default {
             parseFloat(this.getStopLat(validStops[0]))
           ]
         })
+
         this.renderAmapMarkers(AMap, validStops)
         this.renderAmapPolyline(AMap, validStops)
+
         if (this.amapMarkers.length > 1) {
           this.amapMap.setFitView(this.amapMarkers)
         }
+
+        // 确保地图尺寸正确
+        this.amapMap.resize()
+
         this.mapMode = 'amap'
         const missingCount = this.stopsCount - validStops.length
         this.amapStatusText = missingCount > 0
           ? `高德地图已启用，${missingCount} 个站点缺少坐标`
           : ''
       } catch (error) {
-        console.warn('[AI路线详情] 高德地图加载失败，使用模拟地图：', error?.message || error)
+        const errMsg = error?.message || String(error)
+        console.warn('[AI路线详情] 高德地图加载失败：', errMsg)
         this.mapMode = 'mock'
-        this.amapStatusText = '高德地图加载失败，当前使用模拟路线图'
+        this.amapStatusText = `高德地图加载失败：${errMsg}`
       }
+    },
+    sleep(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms))
     },
     renderAmapMarkers(AMap, validStops) {
       this.amapMarkers.forEach((m) => {
