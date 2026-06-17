@@ -16,17 +16,22 @@
       <view v-if="mapStops.length" class="card map-card">
         <view class="sub-title">路线地图</view>
         <view class="map-debug" v-if="showDebug">
-          <text class="debug-text">amapKeyReady: {{ amapKeyConfigured }} | stops: {{ stopsCount }} | validStops: {{ validMapStopsCount }} | mode: {{ mapMode }} | containerReady: {{ containerReady }} | containerSize: {{ containerSize }}</text>
+          <text class="debug-text">amapKeyReady: {{ amapKeyConfigured }} | stops: {{ stopsCount }} | validStops: {{ validMapStopsCount }} | mode: {{ mapMode }} | containerReady: {{ containerReady }} | containerSize: {{ containerSize }} | containerTag: {{ containerTag }} | containerNodeType: {{ containerNodeType }}</text>
           <text v-if="errorDetail" class="debug-text" style="margin-top:6rpx;color:#c0392b">error: {{ errorDetail }}</text>
         </view>
         <text class="map-status-text">{{ amapStatusText }}</text>
 
         <view
-          ref="userPlanAmapContainer"
-          id="user-plan-amap-container"
-          class="amap-container"
           v-show="mapMode === 'amap'"
-        />
+          ref="userPlanAmapWrapper"
+          class="user-plan-amap-wrapper"
+        >
+          <div
+            id="user-plan-amap-container"
+            ref="userPlanAmapContainer"
+            class="user-plan-amap-container"
+          />
+        </view>
 
         <view v-show="mapMode !== 'amap'" class="simulated-map">
           <view class="sim-map-bg">
@@ -141,6 +146,8 @@ export default {
       showDebug: true,
       containerReady: false,
       containerSize: '',
+      containerTag: '',
+      containerNodeType: '',
       errorDetail: ''
     }
   },
@@ -232,21 +239,58 @@ export default {
       const lat = this.getStopLat(stop)
       return lng != null && lat != null && lng !== '' && lat !== ''
     },
+    isHTMLElement(el) {
+      return !!el && typeof el === 'object' && el.nodeType === 1 && typeof el.getBoundingClientRect === 'function'
+    },
     getAmapContainer() {
       let ref = this.$refs.userPlanAmapContainer
+
       if (Array.isArray(ref)) {
         ref = ref[0]
       }
+
+      // Vue/uni 组件代理
       if (ref && ref.$el) {
         ref = ref.$el
       }
-      return ref || null
+
+      // 如果 ref 不是 HTMLElement，但有 $el 或 root element，继续解包
+      if (ref && ref.$el) {
+        ref = ref.$el
+      }
+
+      // 如果拿到的是 wrapper 或组件对象，尝试 querySelector
+      if (ref && typeof ref.querySelector === 'function' && !this.isHTMLElement(ref)) {
+        const inner = ref.querySelector('#user-plan-amap-container')
+        if (inner) ref = inner
+      }
+
+      // fallback: 从 wrapper 里找内层 div
+      if (!this.isHTMLElement(ref)) {
+        let wrapper = this.$refs.userPlanAmapWrapper
+        if (Array.isArray(wrapper)) wrapper = wrapper[0]
+        if (wrapper && wrapper.$el) wrapper = wrapper.$el
+        if (wrapper && typeof wrapper.querySelector === 'function') {
+          const inner = wrapper.querySelector('#user-plan-amap-container')
+          if (inner) ref = inner
+        }
+      }
+
+      // 最后兜底 document 查询，但不是首选
+      if (!this.isHTMLElement(ref) && typeof document !== 'undefined') {
+        const dom = document.querySelector('#user-plan-amap-container')
+        if (dom) ref = dom
+      }
+
+      return this.isHTMLElement(ref) ? ref : null
     },
     async initMap() {
       this.mapMode = 'mock'
       this.amapStatusText = ''
       this.containerReady = false
       this.containerSize = ''
+      this.containerTag = ''
+      this.containerNodeType = ''
       this.errorDetail = ''
 
       console.log('[我的AI路线地图诊断]', {
@@ -283,7 +327,7 @@ export default {
         return
       }
 
-      // 先让容器显示（v-show="mapMode === 'amap'"），再初始化高德地图
+      // 先让容器显示，再初始化
       this.mapMode = 'amap'
       this.amapStatusText = '高德地图加载中...'
       await this.$nextTick()
@@ -291,20 +335,43 @@ export default {
 
       let container = this.getAmapContainer()
       if (!container) {
-        // 重试一次
         await this.$nextTick()
         await this.sleep(300)
         container = this.getAmapContainer()
       }
+
+      console.log('[我的AI路线地图] container诊断', {
+        exists: !!container,
+        nodeType: container && container.nodeType,
+        tagName: container && container.tagName,
+        className: container && container.className,
+        width: container && container.offsetWidth,
+        height: container && container.offsetHeight
+      })
+
       if (!container) {
-        console.warn('[AI路线详情] Map container ref not found')
+        console.warn('[AI路线详情] Map container HTMLElement not found')
         this.mapMode = 'mock'
         this.amapStatusText = '地图容器未就绪，当前使用模拟路线图'
-        this.errorDetail = 'Map container ref not found'
+        this.errorDetail = 'Map container HTMLElement not found'
+        return
+      }
+
+      if (!this.isHTMLElement(container)) {
+        console.warn('[AI路线详情] 容器不是 HTMLElement', {
+          type: typeof container,
+          nodeType: container.nodeType,
+          tagName: container.tagName
+        })
+        this.mapMode = 'mock'
+        this.amapStatusText = '地图容器类型异常，当前使用模拟路线图'
+        this.errorDetail = 'Map container is not HTMLElement'
         return
       }
 
       this.containerReady = true
+      this.containerTag = container.tagName || ''
+      this.containerNodeType = String(container.nodeType || '')
       const cw = container.offsetWidth
       const ch = container.offsetHeight
       this.containerSize = `${cw}x${ch}`
@@ -529,11 +596,17 @@ export default {
   font-size: 24rpx;
 }
 
-.amap-container {
+.user-plan-amap-wrapper {
+  width: 100%;
   height: 500rpx;
   margin-top: 20rpx;
   border-radius: 14rpx;
   overflow: hidden;
+}
+
+.user-plan-amap-container {
+  width: 100%;
+  height: 100%;
 }
 
 .simulated-map {
