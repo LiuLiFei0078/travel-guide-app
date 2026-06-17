@@ -143,7 +143,7 @@ export default {
       amapMarkers: [],
       amapPolyline: null,
       amapInfoWindow: null,
-      showDebug: true,
+      showDebug: false,
       containerReady: false,
       containerSize: '',
       containerTag: '',
