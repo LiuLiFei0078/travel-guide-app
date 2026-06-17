@@ -1,14 +1,21 @@
 {
-  "name": "旅游攻略",
-  "appid": "__UNI__TRAVEL_GUIDE",
-  "description": "旅游攻略 App MVP",
-  "versionName": "0.1.0",
-  "versionCode": "100",
-  "transformPx": false,
-  "h5": {
-    "title": "旅游攻略",
-    "router": {
-      "mode": "hash"
+    "name" : "旅游攻略",
+    "appid" : "__UNI__AA22CCA",
+    "description" : "旅游攻略 App MVP",
+    "versionName" : "0.1.0",
+    "versionCode" : "100",
+    "transformPx" : false,
+    "h5" : {
+        "title" : "旅游攻略",
+        "router" : {
+            "mode" : "hash"
+        }
+    },
+    "app-plus" : {
+        "distribute" : {
+            "ios" : {
+                "dSYMs" : false
+            }
+        }
     }
-  }
 }
