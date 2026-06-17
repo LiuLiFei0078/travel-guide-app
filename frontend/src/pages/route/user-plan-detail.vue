@@ -16,11 +16,17 @@
       <view v-if="mapStops.length" class="card map-card">
         <view class="sub-title">路线地图</view>
         <view class="map-debug" v-if="showDebug">
-          <text class="debug-text">amapKeyReady: {{ amapKeyConfigured }} | stops: {{ stopsCount }} | validStops: {{ validMapStopsCount }} | mode: {{ mapMode }}</text>
+          <text class="debug-text">amapKeyReady: {{ amapKeyConfigured }} | stops: {{ stopsCount }} | validStops: {{ validMapStopsCount }} | mode: {{ mapMode }} | containerReady: {{ containerReady }} | containerSize: {{ containerSize }}</text>
+          <text v-if="errorDetail" class="debug-text" style="margin-top:6rpx;color:#c0392b">error: {{ errorDetail }}</text>
         </view>
         <text class="map-status-text">{{ amapStatusText }}</text>
 
-        <view v-show="mapMode === 'amap'" id="user-plan-amap-container" class="amap-container" />
+        <view
+          ref="userPlanAmapContainer"
+          id="user-plan-amap-container"
+          class="amap-container"
+          v-show="mapMode === 'amap'"
+        />
 
         <view v-show="mapMode !== 'amap'" class="simulated-map">
           <view class="sim-map-bg">
@@ -132,7 +138,10 @@ export default {
       amapMarkers: [],
       amapPolyline: null,
       amapInfoWindow: null,
-      showDebug: true
+      showDebug: true,
+      containerReady: false,
+      containerSize: '',
+      errorDetail: ''
     }
   },
   computed: {
@@ -223,9 +232,22 @@ export default {
       const lat = this.getStopLat(stop)
       return lng != null && lat != null && lng !== '' && lat !== ''
     },
+    getAmapContainer() {
+      let ref = this.$refs.userPlanAmapContainer
+      if (Array.isArray(ref)) {
+        ref = ref[0]
+      }
+      if (ref && ref.$el) {
+        ref = ref.$el
+      }
+      return ref || null
+    },
     async initMap() {
       this.mapMode = 'mock'
       this.amapStatusText = ''
+      this.containerReady = false
+      this.containerSize = ''
+      this.errorDetail = ''
 
       console.log('[我的AI路线地图诊断]', {
         hasAmapKey: hasAmapKey(),
@@ -265,33 +287,45 @@ export default {
       this.mapMode = 'amap'
       this.amapStatusText = '高德地图加载中...'
       await this.$nextTick()
+      await this.sleep(200)
+
+      let container = this.getAmapContainer()
+      if (!container) {
+        // 重试一次
+        await this.$nextTick()
+        await this.sleep(300)
+        container = this.getAmapContainer()
+      }
+      if (!container) {
+        console.warn('[AI路线详情] Map container ref not found')
+        this.mapMode = 'mock'
+        this.amapStatusText = '地图容器未就绪，当前使用模拟路线图'
+        this.errorDetail = 'Map container ref not found'
+        return
+      }
+
+      this.containerReady = true
+      const cw = container.offsetWidth
+      const ch = container.offsetHeight
+      this.containerSize = `${cw}x${ch}`
+
+      if (cw === 0 || ch === 0) {
+        console.warn('[AI路线详情] AMap 容器尺寸为 0', { offsetWidth: cw, offsetHeight: ch })
+        await this.sleep(300)
+        const cw2 = container.offsetWidth
+        const ch2 = container.offsetHeight
+        this.containerSize = `${cw2}x${ch2}`
+        if (cw2 === 0 || ch2 === 0) {
+          this.mapMode = 'mock'
+          this.amapStatusText = '高德地图容器尺寸为 0，当前使用模拟路线图'
+          this.errorDetail = 'Map container size is 0'
+          return
+        }
+      }
 
       try {
         const AMap = await loadAmap()
         this.destroyAmap()
-
-        const container = document.getElementById('user-plan-amap-container')
-        if (!container) {
-          console.warn('[AI路线详情] AMap 容器不存在')
-          this.mapMode = 'mock'
-          this.amapStatusText = '地图容器未就绪，当前使用模拟路线图'
-          return
-        }
-
-        const cw = container.offsetWidth
-        const ch = container.offsetHeight
-        if (cw === 0 || ch === 0) {
-          console.warn('[AI路线详情] AMap 容器宽高为 0', { offsetWidth: cw, offsetHeight: ch })
-          // 延迟重试一次
-          await this.sleep(300)
-          const cw2 = container.offsetWidth
-          const ch2 = container.offsetHeight
-          if (cw2 === 0 || ch2 === 0) {
-            this.mapMode = 'mock'
-            this.amapStatusText = '高德地图容器尺寸为 0，当前使用模拟路线图'
-            return
-          }
-        }
 
         this.amapMap = new AMap.Map(container, {
           zoom: 12,
@@ -310,10 +344,9 @@ export default {
           this.amapMap.setFitView(this.amapMarkers)
         }
 
-        // 确保地图尺寸正确
         this.amapMap.resize()
-
         this.mapMode = 'amap'
+        this.errorDetail = ''
         const missingCount = this.stopsCount - validStops.length
         this.amapStatusText = missingCount > 0
           ? `高德地图已启用，${missingCount} 个站点缺少坐标`
@@ -323,6 +356,7 @@ export default {
         console.warn('[AI路线详情] 高德地图加载失败：', errMsg)
         this.mapMode = 'mock'
         this.amapStatusText = `高德地图加载失败：${errMsg}`
+        this.errorDetail = errMsg
       }
     },
     sleep(ms) {
