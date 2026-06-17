@@ -1,0 +1,247 @@
+{
+  "pages": [
+    {
+      "path": "pages/home/index",
+      "style": {
+        "navigationBarTitleText": "旅游攻略",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
+      "path": "pages/planner/index",
+      "style": {
+        "navigationBarTitleText": "智能规划"
+      }
+    },
+    {
+      "path": "pages/city/list",
+      "style": {
+        "navigationBarTitleText": "热门城市"
+      }
+    },
+    {
+      "path": "pages/city/detail",
+      "style": {
+        "navigationBarTitleText": "城市详情"
+      }
+    },
+    {
+      "path": "pages/spot/list",
+      "style": {
+        "navigationBarTitleText": "景点推荐"
+      }
+    },
+    {
+      "path": "pages/spot/detail",
+      "style": {
+        "navigationBarTitleText": "景点详情"
+      }
+    },
+    {
+      "path": "pages/guide/list",
+      "style": {
+        "navigationBarTitleText": "旅行攻略"
+      }
+    },
+    {
+      "path": "pages/guide/detail",
+      "style": {
+        "navigationBarTitleText": "攻略详情"
+      }
+    },
+    {
+      "path": "pages/note/list",
+      "style": {
+        "navigationBarTitleText": "用户游记"
+      }
+    },
+    {
+      "path": "pages/note/detail",
+      "style": {
+        "navigationBarTitleText": "游记详情"
+      }
+    },
+    {
+      "path": "pages/note/form",
+      "style": {
+        "navigationBarTitleText": "发布游记"
+      }
+    },
+    {
+      "path": "pages/note/my",
+      "style": {
+        "navigationBarTitleText": "我的游记"
+      }
+    },
+    {
+      "path": "pages/route/list",
+      "style": {
+        "navigationBarTitleText": "推荐路线"
+      }
+    },
+    {
+      "path": "pages/route/detail",
+      "style": {
+        "navigationBarTitleText": "路线详情"
+      }
+    },
+    {
+      "path": "pages/route/my-plans",
+      "style": {
+        "navigationBarTitleText": "我的AI路线"
+      }
+    },
+    {
+      "path": "pages/route/user-plan-detail",
+      "style": {
+        "navigationBarTitleText": "路线详情"
+      }
+    },
+    {
+      "path": "pages/search/index",
+      "style": {
+        "navigationBarTitleText": "搜索"
+      }
+    },
+    {
+      "path": "pages/user/login",
+      "style": {
+        "navigationBarTitleText": "登录"
+      }
+    },
+    {
+      "path": "pages/user/register",
+      "style": {
+        "navigationBarTitleText": "注册"
+      }
+    },
+    {
+      "path": "pages/user/profile",
+      "style": {
+        "navigationBarTitleText": "个人资料"
+      }
+    },
+    {
+      "path": "pages/admin/login",
+      "style": {
+        "navigationBarTitleText": "管理员登录"
+      }
+    },
+    {
+      "path": "pages/admin/index",
+      "style": {
+        "navigationBarTitleText": "管理后台"
+      }
+    },
+    {
+      "path": "pages/admin/banner-list",
+      "style": {
+        "navigationBarTitleText": "Banner 管理"
+      }
+    },
+    {
+      "path": "pages/admin/banner-form",
+      "style": {
+        "navigationBarTitleText": "编辑 Banner"
+      }
+    },
+    {
+      "path": "pages/admin/city-list",
+      "style": {
+        "navigationBarTitleText": "城市管理"
+      }
+    },
+    {
+      "path": "pages/admin/city-form",
+      "style": {
+        "navigationBarTitleText": "编辑城市"
+      }
+    },
+    {
+      "path": "pages/admin/spot-list",
+      "style": {
+        "navigationBarTitleText": "景点管理"
+      }
+    },
+    {
+      "path": "pages/admin/spot-form",
+      "style": {
+        "navigationBarTitleText": "编辑景点"
+      }
+    },
+    {
+      "path": "pages/admin/guide-list",
+      "style": {
+        "navigationBarTitleText": "攻略管理"
+      }
+    },
+    {
+      "path": "pages/admin/guide-form",
+      "style": {
+        "navigationBarTitleText": "编辑攻略"
+      }
+    },
+    {
+      "path": "pages/admin/route-list",
+      "style": {
+        "navigationBarTitleText": "路线管理"
+      }
+    },
+    {
+      "path": "pages/admin/route-form",
+      "style": {
+        "navigationBarTitleText": "编辑路线"
+      }
+    },
+    {
+      "path": "pages/admin/route-detail-list",
+      "style": {
+        "navigationBarTitleText": "路线明细"
+      }
+    },
+    {
+      "path": "pages/admin/route-detail-form",
+      "style": {
+        "navigationBarTitleText": "编辑路线明细"
+      }
+    },
+    {
+      "path": "pages/admin/user-note-list",
+      "style": {
+        "navigationBarTitleText": "用户游记审核"
+      }
+    },
+    {
+      "path": "pages/mine/index",
+      "style": {
+        "navigationBarTitleText": "我的"
+      }
+    }
+  ],
+  "tabBar": {
+    "color": "#7d8794",
+    "selectedColor": "#1f7a6b",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/home/index",
+        "text": "首页"
+      },
+      {
+        "pagePath": "pages/search/index",
+        "text": "搜索"
+      },
+      {
+        "pagePath": "pages/mine/index",
+        "text": "我的"
+      }
+    ]
+  },
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "旅游攻略",
+    "navigationBarBackgroundColor": "#ffffff",
+    "backgroundColor": "#f6f7fb"
+  }
+}

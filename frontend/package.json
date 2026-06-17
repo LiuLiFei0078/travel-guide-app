@@ -5,15 +5,20 @@
   "scripts": {
     "dev": "uni --host 0.0.0.0",
     "dev:h5": "uni --host 0.0.0.0",
-    "build:h5": "vite build"
+    "dev:app-plus": "uni -p app",
+    "build:h5": "vite build",
+    "build:app-plus": "uni build -p app"
   },
   "dependencies": {
     "@dcloudio/uni-app": "3.0.0-4020420240722001",
     "@dcloudio/uni-h5": "3.0.0-4020420240722001",
-    "vue": "3.5.13",
-    "vue-router": "^4.6.4"
+    "vue": "3.4.21",
+    "vue-router": "^4.3.2"
   },
   "devDependencies": {
+    "@dcloudio/uni-app-plus": "^3.0.0-4020420240722001",
+    "@dcloudio/uni-app-vite": "^3.0.0-4020420240722001",
+    "@dcloudio/uni-app-vue": "^3.0.0-4020420240722001",
     "@dcloudio/vite-plugin-uni": "3.0.0-4020420240722001",
     "@vitejs/plugin-vue": "5.2.1",
     "vite": "5.4.11"
