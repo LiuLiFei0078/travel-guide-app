@@ -15,6 +15,7 @@
 
       <view v-if="mapStops.length" class="card map-card">
         <view class="sub-title">路线地图</view>
+        <text v-if="mapError" class="map-status-text">{{ amapStatusText }}</text>
         <view v-if="mapError" class="simulated-map">
           <view class="sim-map-bg">
             <view
@@ -41,7 +42,7 @@
             </view>
           </view>
         </view>
-        <view v-else id="amap-container" class="amap-container" />
+        <view v-else id="user-plan-amap-container" class="amap-container" />
       </view>
 
       <view v-for="day in detail.dailyPlans" :key="day.dayNo" class="card day-card">
@@ -119,15 +120,29 @@ export default {
       loading: false,
       detail: null,
       mapError: true,
-      selectedMarker: 0
+      amapKeyConfigured: hasAmapKey(),
+      amapStatusText: hasAmapKey() ? '高德地图加载中...' : '未配置高德地图 Key，当前使用模拟路线图',
+      selectedMarker: 0,
+      amapMap: null,
+      amapMarkers: [],
+      amapPolyline: null,
+      amapInfoWindow: null
     }
   },
   computed: {
     mapStops() {
       if (!this.detail || !this.detail.stops) return []
-      return this.detail.stops.filter(
-        (s) => s.longitude && s.latitude && !isNaN(parseFloat(s.longitude)) && !isNaN(parseFloat(s.latitude))
-      )
+      return this.detail.stops.filter((s) => this.hasValidCoordinate(s))
+    },
+    validMapStops() {
+      if (!this.detail || !this.detail.stops) return []
+      return this.detail.stops
+        .filter((s) => this.hasValidCoordinate(s))
+        .filter((s) => {
+          const lng = parseFloat(this.getStopLng(s))
+          const lat = parseFloat(this.getStopLat(s))
+          return !isNaN(lng) && !isNaN(lat) && lng >= -180 && lng <= 180 && lat >= -90 && lat <= 90
+        })
     }
   },
   onLoad(options) {
@@ -135,6 +150,9 @@ export default {
     if (id) {
       this.loadDetail(id)
     }
+  },
+  onUnload() {
+    this.destroyAmap()
   },
   methods: {
     async loadDetail(id) {
@@ -164,52 +182,158 @@ export default {
         this.loading = false
       }
     },
+    getStopLng(stop) {
+      if (!stop) return null
+      const val = stop.longitude ?? stop.lng ?? stop.lon ?? (stop.location ? stop.location.lng : null)
+      if (typeof stop.location === 'string' && stop.location.includes(',')) {
+        const parts = stop.location.split(',')
+        return parts[0]
+      }
+      return val
+    },
+    getStopLat(stop) {
+      if (!stop) return null
+      const val = stop.latitude ?? stop.lat ?? (stop.location ? stop.location.lat : null)
+      if (typeof stop.location === 'string' && stop.location.includes(',')) {
+        const parts = stop.location.split(',')
+        return parts[1]
+      }
+      return val
+    },
+    hasValidCoordinate(stop) {
+      const lng = this.getStopLng(stop)
+      const lat = this.getStopLat(stop)
+      return lng != null && lat != null && lng !== '' && lat !== ''
+    },
     async initMap() {
-      if (!this.mapStops.length) return
-      if (!hasAmapKey()) {
-        this.mapError = true
+      this.mapError = true
+      this.amapStatusText = this.amapKeyConfigured ? '高德地图加载中...' : '未配置高德地图 Key，当前使用模拟路线图'
+      if (!this.amapKeyConfigured) {
+        return
+      }
+      const validStops = this.validMapStops
+      if (validStops.length < 2) {
+        this.amapStatusText = '有效坐标不足，当前使用模拟路线图'
         return
       }
       try {
         const AMap = await loadAmap()
-        const container = document.getElementById('amap-container')
-        if (!container) return
-        const map = new AMap.Map(container, {
+        this.destroyAmap()
+        const container = document.getElementById('user-plan-amap-container')
+        if (!container) {
+          console.warn('[AI路线详情] 地图容器不存在，回退模拟地图')
+          return
+        }
+        this.amapMap = new AMap.Map(container, {
           zoom: 12,
-          center: [parseFloat(this.mapStops[0].longitude), parseFloat(this.mapStops[0].latitude)]
+          resizeEnable: true,
+          viewMode: '2D',
+          center: [
+            parseFloat(this.getStopLng(validStops[0])),
+            parseFloat(this.getStopLat(validStops[0]))
+          ]
         })
-        const markers = []
-        this.mapStops.forEach((stop, idx) => {
-          const marker = new AMap.Marker({
-            position: [parseFloat(stop.longitude), parseFloat(stop.latitude)],
-            title: stop.name,
-            label: {
-              content: String(idx + 1),
-              offset: new AMap.Pixel(0, -5)
-            }
-          })
-          const infoContent = [
-            '<strong>' + stop.name + '</strong>',
-            '第' + stop.dayNo + '天 / 第' + stop.stopOrder + '站',
-            stop.address || '',
-            stop.description || '',
-            stop.checkinTip || ''
-          ].filter(Boolean).join('<br>')
-          marker.setContent('<div class="amap-marker-content">' + infoContent + '</div>')
-          marker.on('click', () => {
-            this.selectedMarker = idx
-          })
-          map.add(marker)
-          markers.push(marker)
-        })
-        if (markers.length > 1) {
-          map.setFitView(markers)
+        this.renderAmapMarkers(AMap, validStops)
+        this.renderAmapPolyline(AMap, validStops)
+        if (this.amapMarkers.length > 1) {
+          this.amapMap.setFitView(this.amapMarkers)
         }
         this.mapError = false
+        const missingCount = this.mapStops.length - validStops.length
+        this.amapStatusText = missingCount > 0
+          ? `高德地图已启用，${missingCount} 个站点缺少坐标`
+          : ''
       } catch (error) {
-        console.error('高德地图加载失败，使用模拟地图：', error)
+        console.warn('[AI路线详情] 高德地图加载失败，使用模拟地图：', error?.message || error)
         this.mapError = true
+        this.amapStatusText = '高德地图加载失败，当前使用模拟路线图'
       }
+    },
+    renderAmapMarkers(AMap, validStops) {
+      this.amapMarkers.forEach((m) => {
+        try { this.amapMap && this.amapMap.remove(m) } catch (e) { /* ignore */ }
+      })
+      this.amapMarkers = []
+      validStops.forEach((stop, idx) => {
+        const lng = parseFloat(this.getStopLng(stop))
+        const lat = parseFloat(this.getStopLat(stop))
+        const isFirst = idx === 0
+        const isLast = idx === validStops.length - 1
+        const role = isFirst ? 'start' : isLast ? 'end' : 'middle'
+        const color = isFirst ? '#27ae60' : isLast ? '#e74c3c' : '#3498db'
+        const content = `<div class="up-marker" style="background:${color};color:#fff;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;box-shadow:0 2px 8px ${color}66">${idx + 1}</div>`
+        const marker = new AMap.Marker({
+          position: [lng, lat],
+          content,
+          offset: new AMap.Pixel(-16, -16),
+          title: stop.name
+        })
+        marker._stopData = stop
+        marker._stopIndex = idx
+        marker.on('click', () => {
+          this.openMarkerInfo(stop, idx, marker)
+        })
+        this.amapMap.add(marker)
+        this.amapMarkers.push(marker)
+      })
+    },
+    renderAmapPolyline(AMap, validStops) {
+      if (this.amapPolyline) {
+        try { this.amapMap && this.amapMap.remove(this.amapPolyline) } catch (e) { /* ignore */ }
+        this.amapPolyline = null
+      }
+      if (validStops.length < 2) return
+      const path = validStops.map((stop) => [
+        parseFloat(this.getStopLng(stop)),
+        parseFloat(this.getStopLat(stop))
+      ])
+      this.amapPolyline = new AMap.Polyline({
+        path,
+        strokeColor: '#1f7a6b',
+        strokeOpacity: 0.58,
+        strokeWeight: 5,
+        strokeStyle: 'dashed'
+      })
+      this.amapMap.add(this.amapPolyline)
+    },
+    openMarkerInfo(stop, idx, marker) {
+      this.selectedMarker = idx
+      if (this.amapInfoWindow) {
+        this.amapInfoWindow.close()
+        this.amapInfoWindow = null
+      }
+      const parts = [
+        stop.name ? `<strong>${stop.name}</strong>` : '',
+        stop.dayNo && stop.stopOrder ? `第${stop.dayNo}天 / 第${stop.stopOrder}站` : '',
+        stop.address || '',
+        stop.description || '',
+        stop.checkinTip || ''
+      ].filter(Boolean)
+      if (!parts.length) return
+      const AMap = window.AMap
+      if (!AMap) return
+      this.amapInfoWindow = new AMap.InfoWindow({
+        content: parts.join('<br>'),
+        offset: new AMap.Pixel(0, -42)
+      })
+      this.amapInfoWindow.open(this.amapMap, marker.getPosition())
+    },
+    destroyAmap() {
+      if (this.amapInfoWindow) {
+        try { this.amapInfoWindow.close() } catch (e) { /* ignore */ }
+        this.amapInfoWindow = null
+      }
+      if (this.amapMap) {
+        try {
+          this.amapMap.clearMap()
+          this.amapMap.destroy()
+        } catch (e) {
+          /* ignore */
+        }
+        this.amapMap = null
+      }
+      this.amapMarkers = []
+      this.amapPolyline = null
     },
     simMarkerStyle(idx) {
       if (!this.mapStops.length) return {}
@@ -268,6 +392,13 @@ export default {
 
 .map-card {
   margin-bottom: 24rpx;
+}
+
+.map-status-text {
+  display: block;
+  margin-top: 12rpx;
+  color: #9aa4b0;
+  font-size: 24rpx;
 }
 
 .amap-container {
