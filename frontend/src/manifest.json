@@ -6,6 +6,12 @@
     "versionCode": "100",
     "transformPx": false,
     "@platforms": ["android"],
+    "permissions": {
+        "UniNView": {
+            "description": "UniNView原生渲染"
+        },
+        "Maps": {}
+    },
     "h5": {
         "title": "旅游攻略",
         "router": {
@@ -13,10 +19,11 @@
         }
     },
     "app-plus": {
+        "modules": {
+            "Maps": {}
+        },
         "distribute": {
-            "android": {
-                "permissions": ["Maps"]
-            },
+            "android": {},
             "ios": {
                 "dSYMs": false
             },
