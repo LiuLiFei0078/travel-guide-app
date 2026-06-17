@@ -75,6 +75,28 @@ export default {
     this.currentUser = getCurrentUser()
     this.loadNotes()
   },
+  onPullDownRefresh() {
+    const task =
+      this.refreshPage ||
+      this.loadData ||
+      this.loadList ||
+      this.loadDetail ||
+      this.fetchData ||
+      this.getData
+    Promise.resolve(task ? task.call(this) : undefined)
+      .then(() => {
+        if (!task) {
+          uni.showToast({ title: '已刷新', icon: 'success' })
+        }
+      })
+      .catch((error) => {
+        console.error('下拉刷新失败', error)
+        uni.showToast({ title: '刷新失败', icon: 'none' })
+      })
+      .finally(() => {
+        uni.stopPullDownRefresh()
+      })
+  },
   methods: {
     async loadNotes() {
       if (!this.currentUser) {

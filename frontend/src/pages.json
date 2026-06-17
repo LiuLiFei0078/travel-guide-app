@@ -10,211 +10,246 @@
     {
       "path": "pages/planner/index",
       "style": {
-        "navigationBarTitleText": "智能规划"
+        "navigationBarTitleText": "智能规划",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/city/list",
       "style": {
-        "navigationBarTitleText": "热门城市"
+        "navigationBarTitleText": "热门城市",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/city/detail",
       "style": {
-        "navigationBarTitleText": "城市详情"
+        "navigationBarTitleText": "城市详情",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/spot/list",
       "style": {
-        "navigationBarTitleText": "景点推荐"
+        "navigationBarTitleText": "景点推荐",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/spot/detail",
       "style": {
-        "navigationBarTitleText": "景点详情"
+        "navigationBarTitleText": "景点详情",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/guide/list",
       "style": {
-        "navigationBarTitleText": "旅行攻略"
+        "navigationBarTitleText": "旅行攻略",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/guide/detail",
       "style": {
-        "navigationBarTitleText": "攻略详情"
+        "navigationBarTitleText": "攻略详情",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/note/list",
       "style": {
-        "navigationBarTitleText": "用户游记"
+        "navigationBarTitleText": "用户游记",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/note/detail",
       "style": {
-        "navigationBarTitleText": "游记详情"
+        "navigationBarTitleText": "游记详情",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/note/form",
       "style": {
-        "navigationBarTitleText": "发布游记"
+        "navigationBarTitleText": "发布游记",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/note/my",
       "style": {
-        "navigationBarTitleText": "我的游记"
+        "navigationBarTitleText": "我的游记",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/route/list",
       "style": {
-        "navigationBarTitleText": "推荐路线"
+        "navigationBarTitleText": "推荐路线",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/route/detail",
       "style": {
-        "navigationBarTitleText": "路线详情"
+        "navigationBarTitleText": "路线详情",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/route/my-plans",
       "style": {
-        "navigationBarTitleText": "我的AI路线"
+        "navigationBarTitleText": "我的AI路线",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/route/user-plan-detail",
       "style": {
-        "navigationBarTitleText": "路线详情"
+        "navigationBarTitleText": "路线详情",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/search/index",
       "style": {
-        "navigationBarTitleText": "搜索"
+        "navigationBarTitleText": "搜索",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/user/login",
       "style": {
-        "navigationBarTitleText": "登录"
+        "navigationBarTitleText": "登录",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/user/register",
       "style": {
-        "navigationBarTitleText": "注册"
+        "navigationBarTitleText": "注册",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/user/profile",
       "style": {
-        "navigationBarTitleText": "个人资料"
+        "navigationBarTitleText": "个人资料",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/admin/login",
       "style": {
-        "navigationBarTitleText": "管理员登录"
+        "navigationBarTitleText": "管理员登录",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/admin/index",
       "style": {
-        "navigationBarTitleText": "管理后台"
+        "navigationBarTitleText": "管理后台",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/admin/banner-list",
       "style": {
-        "navigationBarTitleText": "Banner 管理"
+        "navigationBarTitleText": "Banner 管理",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/admin/banner-form",
       "style": {
-        "navigationBarTitleText": "编辑 Banner"
+        "navigationBarTitleText": "编辑 Banner",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/admin/city-list",
       "style": {
-        "navigationBarTitleText": "城市管理"
+        "navigationBarTitleText": "城市管理",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/admin/city-form",
       "style": {
-        "navigationBarTitleText": "编辑城市"
+        "navigationBarTitleText": "编辑城市",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/admin/spot-list",
       "style": {
-        "navigationBarTitleText": "景点管理"
+        "navigationBarTitleText": "景点管理",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/admin/spot-form",
       "style": {
-        "navigationBarTitleText": "编辑景点"
+        "navigationBarTitleText": "编辑景点",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/admin/guide-list",
       "style": {
-        "navigationBarTitleText": "攻略管理"
+        "navigationBarTitleText": "攻略管理",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/admin/guide-form",
       "style": {
-        "navigationBarTitleText": "编辑攻略"
+        "navigationBarTitleText": "编辑攻略",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/admin/route-list",
       "style": {
-        "navigationBarTitleText": "路线管理"
+        "navigationBarTitleText": "路线管理",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/admin/route-form",
       "style": {
-        "navigationBarTitleText": "编辑路线"
+        "navigationBarTitleText": "编辑路线",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/admin/route-detail-list",
       "style": {
-        "navigationBarTitleText": "路线明细"
+        "navigationBarTitleText": "路线明细",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/admin/route-detail-form",
       "style": {
-        "navigationBarTitleText": "编辑路线明细"
+        "navigationBarTitleText": "编辑路线明细",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/admin/user-note-list",
       "style": {
-        "navigationBarTitleText": "用户游记审核"
+        "navigationBarTitleText": "用户游记审核",
+        "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/mine/index",
       "style": {
-        "navigationBarTitleText": "我的"
+        "navigationBarTitleText": "我的",
+        "enablePullDownRefresh": true
       }
     }
   ],
