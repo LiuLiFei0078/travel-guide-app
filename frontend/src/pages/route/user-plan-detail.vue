@@ -15,6 +15,8 @@
 
       <view v-if="mapStops.length" class="card map-card">
         <view class="sub-title">路线地图</view>
+
+        <!-- #ifdef H5 -->
         <view class="map-debug" v-if="showDebug">
           <text class="debug-text">amapKeyReady: {{ amapKeyConfigured }} | stops: {{ stopsCount }} | validStops: {{ validMapStopsCount }} | mode: {{ mapMode }} | containerReady: {{ containerReady }} | containerSize: {{ containerSize }} | containerTag: {{ containerTag }} | containerNodeType: {{ containerNodeType }}</text>
           <text v-if="errorDetail" class="debug-text" style="margin-top:6rpx;color:#c0392b">error: {{ errorDetail }}</text>
@@ -58,6 +60,30 @@
               <text v-else-if="mapStops[selectedMarker].amapPoiId" class="link muted-link">来自高德地图地点</text>
             </view>
           </view>
+        </view>
+        <!-- #endif -->
+
+        <!-- #ifdef APP-PLUS -->
+        <map
+          v-if="nativeMapReady"
+          class="native-map"
+          :latitude="nativeMapCenter.latitude"
+          :longitude="nativeMapCenter.longitude"
+          :markers="nativeMarkers"
+          :polyline="nativePolylines"
+          :scale="13"
+          show-location
+        />
+        <view v-else-if="mapError" class="map-error">
+          暂无可用地图坐标
+        </view>
+        <view v-else class="map-error">
+          地图加载中...
+        </view>
+        <!-- #endif -->
+
+        <view class="action-row">
+          <button size="mini" :loading="refreshing" @tap="refreshPage">刷新</button>
         </view>
       </view>
 
@@ -148,7 +174,13 @@ export default {
       containerSize: '',
       containerTag: '',
       containerNodeType: '',
-      errorDetail: ''
+      errorDetail: '',
+      nativeMapCenter: { latitude: 29.031673, longitude: 111.698497 },
+      nativeMarkers: [],
+      nativePolylines: [],
+      nativeMapReady: false,
+      mapError: false,
+      refreshing: false
     }
   },
   computed: {
@@ -182,7 +214,77 @@ export default {
   onUnload() {
     this.destroyAmap()
   },
+  // #ifdef APP-PLUS
+  onPullDownRefresh() {
+    this.refreshPage()
+  },
+  // #endif
   methods: {
+    toNumber(value) {
+      const n = Number(value)
+      return Number.isFinite(n) ? n : null
+    },
+    getLng(item) {
+      return this.toNumber(item.longitude ?? item.lng ?? item.amapLng ?? item.lon)
+    },
+    getLat(item) {
+      return this.toNumber(item.latitude ?? item.lat ?? item.amapLat)
+    },
+    getValidStops() {
+      const source = this.detail?.stops || this.detail?.routeDetails || []
+      return source
+        .map((item, index) => {
+          const longitude = this.getLng(item)
+          const latitude = this.getLat(item)
+          return {
+            id: index + 1,
+            title: item.name || item.spotName || item.title || `第${index + 1}站`,
+            longitude,
+            latitude
+          }
+        })
+        .filter((item) => item.longitude != null && item.latitude != null)
+    },
+    initNativeMap() {
+      const validStops = this.getValidStops()
+      if (!validStops.length) {
+        this.nativeMapReady = false
+        this.mapError = true
+        return
+      }
+
+      this.nativeMapCenter = {
+        latitude: validStops[0].latitude,
+        longitude: validStops[0].longitude
+      }
+
+      this.nativeMarkers = validStops.map((item) => ({
+        id: item.id,
+        latitude: item.latitude,
+        longitude: item.longitude,
+        title: item.title,
+        callout: {
+          content: item.title,
+          display: 'BYCLICK',
+          padding: 8,
+          borderRadius: 6
+        }
+      }))
+
+      this.nativePolylines = validStops.length >= 2
+        ? [{
+            points: validStops.map((item) => ({
+              latitude: item.latitude,
+              longitude: item.longitude
+            })),
+            width: 5,
+            dottedLine: false
+          }]
+        : []
+
+      this.nativeMapReady = true
+      this.mapError = false
+    },
     async loadDetail(id) {
       if (!id) {
         console.warn('[AI路线详情] 路线ID为空，已阻止请求')
@@ -202,7 +304,12 @@ export default {
       try {
         this.detail = await getUserRoutePlanDetail(id, userId)
         this.$nextTick(() => {
+          // #ifdef H5
           this.initMap()
+          // #endif
+          // #ifdef APP-PLUS
+          this.initNativeMap()
+          // #endif
         })
       } catch (error) {
         console.error(error)
@@ -249,23 +356,19 @@ export default {
         ref = ref[0]
       }
 
-      // Vue/uni 组件代理
       if (ref && ref.$el) {
         ref = ref.$el
       }
 
-      // 如果 ref 不是 HTMLElement，但有 $el 或 root element，继续解包
       if (ref && ref.$el) {
         ref = ref.$el
       }
 
-      // 如果拿到的是 wrapper 或组件对象，尝试 querySelector
       if (ref && typeof ref.querySelector === 'function' && !this.isHTMLElement(ref)) {
         const inner = ref.querySelector('#user-plan-amap-container')
         if (inner) ref = inner
       }
 
-      // fallback: 从 wrapper 里找内层 div
       if (!this.isHTMLElement(ref)) {
         let wrapper = this.$refs.userPlanAmapWrapper
         if (Array.isArray(wrapper)) wrapper = wrapper[0]
@@ -276,7 +379,6 @@ export default {
         }
       }
 
-      // 最后兜底 document 查询，但不是首选
       if (!this.isHTMLElement(ref) && typeof document !== 'undefined') {
         const dom = document.querySelector('#user-plan-amap-container')
         if (dom) ref = dom
@@ -293,30 +395,6 @@ export default {
       this.containerNodeType = ''
       this.errorDetail = ''
 
-      console.log('[我的AI路线地图诊断]', {
-        hasAmapKey: hasAmapKey(),
-        stopsCount: this.stopsCount,
-        firstStop: this.detail && this.detail.stops && this.detail.stops[0]
-          ? {
-              name: this.detail.stops[0].name,
-              longitude: this.detail.stops[0].longitude,
-              latitude: this.detail.stops[0].latitude,
-              lng: this.detail.stops[0].lng,
-              lat: this.detail.stops[0].lat,
-              location: this.detail.stops[0].location,
-              hasValidCoord: this.hasValidCoordinate(this.detail.stops[0]),
-              resolvedLng: this.getStopLng(this.detail.stops[0]),
-              resolvedLat: this.getStopLat(this.detail.stops[0])
-            }
-          : null,
-        validMapStopsCount: this.validMapStopsCount,
-        validMapStops: this.validMapStops.slice(0, 3).map((s) => ({
-          name: s.name,
-          lng: this.getStopLng(s),
-          lat: this.getStopLat(s)
-        }))
-      })
-
       if (!this.amapKeyConfigured) {
         this.amapStatusText = '未配置高德地图 Key，当前使用模拟路线图'
         return
@@ -327,7 +405,6 @@ export default {
         return
       }
 
-      // 先让容器显示，再初始化
       this.mapMode = 'amap'
       this.amapStatusText = '高德地图加载中...'
       await this.$nextTick()
@@ -340,15 +417,6 @@ export default {
         container = this.getAmapContainer()
       }
 
-      console.log('[我的AI路线地图] container诊断', {
-        exists: !!container,
-        nodeType: container && container.nodeType,
-        tagName: container && container.tagName,
-        className: container && container.className,
-        width: container && container.offsetWidth,
-        height: container && container.offsetHeight
-      })
-
       if (!container) {
         console.warn('[AI路线详情] Map container HTMLElement not found')
         this.mapMode = 'mock'
@@ -358,11 +426,7 @@ export default {
       }
 
       if (!this.isHTMLElement(container)) {
-        console.warn('[AI路线详情] 容器不是 HTMLElement', {
-          type: typeof container,
-          nodeType: container.nodeType,
-          tagName: container.tagName
-        })
+        console.warn('[AI路线详情] 容器不是 HTMLElement')
         this.mapMode = 'mock'
         this.amapStatusText = '地图容器类型异常，当前使用模拟路线图'
         this.errorDetail = 'Map container is not HTMLElement'
@@ -377,7 +441,7 @@ export default {
       this.containerSize = `${cw}x${ch}`
 
       if (cw === 0 || ch === 0) {
-        console.warn('[AI路线详情] AMap 容器尺寸为 0', { offsetWidth: cw, offsetHeight: ch })
+        console.warn('[AI路线详情] AMap 容器尺寸为 0')
         await this.sleep(300)
         const cw2 = container.offsetWidth
         const ch2 = container.offsetHeight
@@ -437,10 +501,7 @@ export default {
       validStops.forEach((stop, idx) => {
         const lng = parseFloat(this.getStopLng(stop))
         const lat = parseFloat(this.getStopLat(stop))
-        const isFirst = idx === 0
-        const isLast = idx === validStops.length - 1
-        const role = isFirst ? 'start' : isLast ? 'end' : 'middle'
-        const color = isFirst ? '#27ae60' : isLast ? '#e74c3c' : '#3498db'
+        const color = idx === 0 ? '#27ae60' : idx === validStops.length - 1 ? '#e74c3c' : '#3498db'
         const content = `<div class="up-marker" style="background:${color};color:#fff;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;box-shadow:0 2px 8px ${color}66">${idx + 1}</div>`
         const marker = new AMap.Marker({
           position: [lng, lat],
@@ -533,6 +594,23 @@ export default {
       uni.navigateTo({
         url: `/pages/spot/detail?id=${id}`
       })
+    },
+    async refreshPage() {
+      if (this.refreshing) return
+      this.refreshing = true
+      try {
+        const id = this.detail?.id
+        if (id) {
+          await this.loadDetail(id)
+        }
+        uni.showToast({ title: '已刷新', icon: 'success' })
+      } catch (e) {
+        console.error('Refresh failed', e)
+        uni.showToast({ title: '刷新失败', icon: 'none' })
+      } finally {
+        this.refreshing = false
+        uni.stopPullDownRefresh()
+      }
     }
   }
 }
@@ -571,7 +649,10 @@ export default {
 }
 
 .map-card {
-  margin-bottom: 24rpx;
+  margin: 24rpx;
+  background: #fff;
+  border-radius: 18rpx;
+  padding: 20rpx;
 }
 
 .map-debug {
@@ -607,6 +688,27 @@ export default {
 .user-plan-amap-container {
   width: 100%;
   height: 100%;
+}
+
+.native-map {
+  width: 100%;
+  height: 520rpx;
+  border-radius: 16rpx;
+  overflow: hidden;
+  margin-top: 20rpx;
+}
+
+.map-error {
+  padding: 40rpx 20rpx;
+  color: #999;
+  font-size: 26rpx;
+  text-align: center;
+}
+
+.action-row {
+  display: flex;
+  justify-content: flex-end;
+  padding: 16rpx 24rpx 0;
 }
 
 .simulated-map {

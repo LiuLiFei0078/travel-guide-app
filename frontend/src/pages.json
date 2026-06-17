@@ -82,7 +82,8 @@
     {
       "path": "pages/route/detail",
       "style": {
-        "navigationBarTitleText": "路线详情"
+        "navigationBarTitleText": "路线详情",
+        "enablePullDownRefresh": true
       }
     },
     {
@@ -94,7 +95,8 @@
     {
       "path": "pages/route/user-plan-detail",
       "style": {
-        "navigationBarTitleText": "路线详情"
+        "navigationBarTitleText": "路线详情",
+        "enablePullDownRefresh": true
       }
     },
     {
