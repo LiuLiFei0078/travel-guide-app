@@ -13,7 +13,7 @@
     </view>
 
     <view v-else class="card profile-card">
-      <image v-if="currentUser.avatar" class="avatar-image" :src="currentUser.avatar" mode="aspectFill" />
+      <image v-if="currentUser.avatar" class="avatar-image" :src="resolveImageUrl(currentUser.avatar)" mode="aspectFill" />
       <view v-else class="avatar">{{ avatarText }}</view>
       <view class="profile-content">
         <view class="title">{{ currentUser.nickname || currentUser.username }}</view>
@@ -77,6 +77,7 @@ import EmptyState from '../../components/EmptyState.vue'
 import LoadingState from '../../components/LoadingState.vue'
 import SectionTitle from '../../components/SectionTitle.vue'
 import { clearCurrentUser, getCurrentUser, getCurrentUserId, isAdmin } from '../../utils/auth'
+import { resolveImageUrl } from '../../config'
 
 export default {
   components: {
@@ -126,6 +127,7 @@ export default {
       })
   },
   methods: {
+    resolveImageUrl,
     async loadFavorites() {
       if (!this.currentUser || this.currentUser.id == null) {
         this.favorites = []
