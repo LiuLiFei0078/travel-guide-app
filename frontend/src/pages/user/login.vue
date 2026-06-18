@@ -15,6 +15,9 @@
 
       <button class="primary-btn block-btn" :loading="submitting" @click="submit">登录</button>
       <button class="outline-btn block-btn" @click="goRegister">注册新账号</button>
+      <view class="forgot-link">
+        <text class="link-text" @click="goForgotPassword">忘记密码？</text>
+      </view>
     </view>
   </view>
 </template>
@@ -86,6 +89,11 @@ export default {
         url: '/pages/user/register'
       })
     },
+    goForgotPassword() {
+      uni.navigateTo({
+        url: '/pages/user/forgot-password'
+      })
+    },
     backOrHome() {
       const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : []
       if (pages.length > 1) {
@@ -133,5 +141,15 @@ export default {
 .block-btn {
   width: 100%;
   margin-top: 28rpx;
+}
+
+.forgot-link {
+  margin-top: 24rpx;
+  text-align: center;
+}
+
+.link-text {
+  color: #1f7a6b;
+  font-size: 26rpx;
 }
 </style>

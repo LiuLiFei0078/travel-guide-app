@@ -141,6 +141,13 @@
       }
     },
     {
+      "path": "pages/user/forgot-password",
+      "style": {
+        "navigationBarTitleText": "找回密码",
+        "enablePullDownRefresh": false
+      }
+    },
+    {
       "path": "pages/admin/login",
       "style": {
         "navigationBarTitleText": "管理员登录",

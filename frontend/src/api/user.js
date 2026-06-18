@@ -37,3 +37,11 @@ export function updatePassword(id, data) {
     data
   })
 }
+
+export function resetPasswordByPhone(data) {
+  return request({
+    url: '/api/users/reset-password-by-phone',
+    method: 'POST',
+    data
+  })
+}

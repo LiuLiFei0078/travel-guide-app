@@ -148,6 +148,34 @@ public class UserController {
         return Result.success();
     }
 
+    /**
+     * 通过手机号重置密码为默认密码 123456。
+     * 注意：这是演示版功能，生产环境必须接入短信/邮箱验证码。
+     */
+    @PostMapping("/reset-password-by-phone")
+    public Result<Void> resetPasswordByPhone(@RequestBody Map<String, String> body) {
+        log.info("收到重置密码请求：body={}", body);
+        String phone = body == null ? null : body.get("phone");
+        if (!StringUtils.hasText(phone)) {
+            return Result.fail("手机号不能为空");
+        }
+        if (!phone.matches("^1[3-9]\\d{9}$")) {
+            return Result.fail("手机号格式不正确");
+        }
+
+        LambdaQueryWrapper<User> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(User::getPhone, phone);
+        User user = userService.getOne(queryWrapper, false);
+        if (user == null) {
+            return Result.fail("手机号未绑定账号");
+        }
+
+        user.setPassword("123456");
+        userService.updateById(user);
+        log.info("通过手机号重置密码：phone={}", phone);
+        return Result.success();
+    }
+
     private User getByUsername(String username) {
         LambdaQueryWrapper<User> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(User::getUsername, username);
