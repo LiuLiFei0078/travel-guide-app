@@ -19,11 +19,16 @@
         }
     },
     "app-plus": {
+        "compatible": {
+            "ignoreVersion": true
+        },
         "modules": {
             "Maps": {}
         },
         "distribute": {
-            "android": {},
+            "android": {
+                "icon": "static/app-icon.png"
+            },
             "ios": {
                 "dSYMs": false
             },
