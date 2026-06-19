@@ -342,6 +342,7 @@ public class AmapServiceImpl implements AmapService {
 
             poiVO.setTel(poiNode.path("tel").asText());
             poiVO.setBusinessArea(poiNode.path("business_area").asText());
+            poiVO.setFormattedAddress(poiNode.path("formatted_address").asText());
 
             pois.add(poiVO);
         }

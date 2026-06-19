@@ -43,7 +43,7 @@
       <SectionTitle title="热门城市" more-text="更多" @more="goPage('/pages/city/list')" />
       <view v-if="hotCities.length" class="city-grid">
         <view v-for="city in hotCities" :key="city.id" class="city-card" @click="goPage(`/pages/city/detail?id=${city.id}`)">
-          <image v-if="city.coverImage" class="city-image" :src="city.coverImage" mode="aspectFill" />
+          <image v-if="getCityImage(city)" class="city-image" :src="getCityImage(city)" mode="aspectFill" />
           <view v-else class="city-placeholder">{{ city.name }}</view>
           <text class="city-name">{{ city.name }}</text>
         </view>
@@ -91,6 +91,7 @@
 
 <script>
 import { getHome } from '../../api/home'
+import { resolveImageUrl } from '../../config'
 import EmptyState from '../../components/EmptyState.vue'
 import LoadingState from '../../components/LoadingState.vue'
 import SectionTitle from '../../components/SectionTitle.vue'
@@ -134,6 +135,9 @@ export default {
     this.loadHome().finally(() => uni.stopPullDownRefresh())
   },
   methods: {
+    getCityImage(city) {
+      return resolveImageUrl(city.coverImage || city.cover_image || city.image || '')
+    },
     async loadHome() {
       this.loading = true
       this.error = ''

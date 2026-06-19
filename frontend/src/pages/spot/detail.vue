@@ -3,7 +3,7 @@
     <LoadingState v-if="loading" />
     <view v-else-if="spot">
       <view class="hero-image">
-        <image v-if="spot.coverImage" class="image-fill" :src="spot.coverImage" mode="aspectFill" />
+        <image v-if="getSpotImage()" class="image-fill" :src="getSpotImage()" mode="aspectFill" />
         <view v-else class="image-fill placeholder">暂无景点封面</view>
       </view>
       <view class="card">
@@ -37,6 +37,7 @@ import { addFavorite, checkFavorite, removeFavorite } from '../../api/favorite'
 import EmptyState from '../../components/EmptyState.vue'
 import LoadingState from '../../components/LoadingState.vue'
 import { getCurrentUserId } from '../../utils/auth'
+import { resolveImageUrl } from '../../config'
 
 export default {
   components: {
@@ -93,6 +94,10 @@ export default {
       })
   },
   methods: {
+    getSpotImage() {
+      const image = this.spot?.coverImage || this.spot?.cover_image || this.spot?.image || this.spot?.imageUrl || this.spot?.cover || ''
+      return resolveImageUrl(image)
+    },
     async loadDetail() {
       this.loading = true
       try {

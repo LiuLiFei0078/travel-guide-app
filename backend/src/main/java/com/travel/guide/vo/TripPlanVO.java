@@ -72,5 +72,11 @@ public class TripPlanVO {
         private String description;
 
         private String tips;
+
+        private String longitude;
+
+        private String latitude;
+
+        private String amapPoiId;
     }
 }

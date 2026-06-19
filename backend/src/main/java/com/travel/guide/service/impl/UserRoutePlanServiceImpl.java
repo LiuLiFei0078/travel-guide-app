@@ -5,12 +5,14 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.travel.guide.dto.SaveUserRoutePlanRequest;
+import com.travel.guide.entity.ScenicSpot;
 import com.travel.guide.entity.UserRoutePlan;
 import com.travel.guide.entity.UserRoutePlanStop;
 import com.travel.guide.entity.UserRoutePlanTransfer;
 import com.travel.guide.mapper.UserRoutePlanMapper;
 import com.travel.guide.mapper.UserRoutePlanStopMapper;
 import com.travel.guide.mapper.UserRoutePlanTransferMapper;
+import com.travel.guide.service.ScenicSpotService;
 import com.travel.guide.service.UserRoutePlanService;
 import com.travel.guide.vo.UserRoutePlanVO;
 import org.slf4j.Logger;
@@ -42,12 +44,16 @@ public class UserRoutePlanServiceImpl implements UserRoutePlanService {
 
     private final UserRoutePlanTransferMapper transferMapper;
 
+    private final ScenicSpotService scenicSpotService;
+
     public UserRoutePlanServiceImpl(UserRoutePlanMapper planMapper,
                                      UserRoutePlanStopMapper stopMapper,
-                                     UserRoutePlanTransferMapper transferMapper) {
+                                     UserRoutePlanTransferMapper transferMapper,
+                                     ScenicSpotService scenicSpotService) {
         this.planMapper = planMapper;
         this.stopMapper = stopMapper;
         this.transferMapper = transferMapper;
+        this.scenicSpotService = scenicSpotService;
     }
 
     @Override
@@ -77,6 +83,9 @@ public class UserRoutePlanServiceImpl implements UserRoutePlanService {
 
         log.info("保存用户AI路线：planId={}, userId={}, title={}", plan.getId(), request.getUserId(), title);
 
+        // 获取城市名用于高德搜索
+        String cityName = request.getCityName();
+
         Map<Integer, Long> stopOrderToId = new LinkedHashMap<>();
         if (!CollectionUtils.isEmpty(request.getAllStops())) {
             for (SaveUserRoutePlanRequest.OpenPlanStopDTO stopDTO : request.getAllStops()) {
@@ -99,6 +108,57 @@ public class UserRoutePlanServiceImpl implements UserRoutePlanService {
                 stop.setEndTime(stopDTO.getEndTime());
                 stop.setStayMinutes(stopDTO.getStayMinutes());
                 stop.setCheckinTip(stopDTO.getCheckinTip());
+
+                // 如果有 spotId，尝试补全景点经纬度并同步到 user_route_plan_stop
+                if (stopDTO.getSpotId() != null) {
+                    ScenicSpot spot = scenicSpotService.getById(stopDTO.getSpotId());
+                    if (spot != null) {
+                        // 补全景点经纬度（如果缺失）
+                        scenicSpotService.completeSpotGeoIfMissing(spot, cityName);
+
+                        // 同步景点数据到 user_route_plan_stop
+                        if (spot.getLongitude() != null && stop.getLongitude() == null) {
+                            stop.setLongitude(String.valueOf(spot.getLongitude()));
+                        }
+                        if (spot.getLatitude() != null && stop.getLatitude() == null) {
+                            stop.setLatitude(String.valueOf(spot.getLatitude()));
+                        }
+                        if (StringUtils.hasText(spot.getAmapPoiId()) && !StringUtils.hasText(stop.getAmapPoiId())) {
+                            stop.setAmapPoiId(spot.getAmapPoiId());
+                        }
+                        if (StringUtils.hasText(spot.getAddress()) && !StringUtils.hasText(stop.getAddress())) {
+                            stop.setAddress(spot.getAddress());
+                        }
+                        if (StringUtils.hasText(spot.getCoverImage()) && !StringUtils.hasText(stop.getImageUrl())) {
+                            stop.setImageUrl(spot.getCoverImage());
+                        }
+                    }
+                } else if (StringUtils.hasText(stopDTO.getName()) && StringUtils.hasText(cityName)) {
+                    // 如果没有 spotId 但有景点名称，根据名称匹配 scenic_spot 并补全经纬度
+                    ScenicSpot spot = scenicSpotService.findByCityNameAndName(cityName, stopDTO.getName());
+                    if (spot != null) {
+                        // 补全景点经纬度（如果缺失）
+                        scenicSpotService.completeSpotGeoIfMissing(spot, cityName);
+
+                        // 同步景点数据到 user_route_plan_stop
+                        if (spot.getLongitude() != null) {
+                            stop.setLongitude(String.valueOf(spot.getLongitude()));
+                        }
+                        if (spot.getLatitude() != null) {
+                            stop.setLatitude(String.valueOf(spot.getLatitude()));
+                        }
+                        if (StringUtils.hasText(spot.getAmapPoiId())) {
+                            stop.setAmapPoiId(spot.getAmapPoiId());
+                        }
+                        if (StringUtils.hasText(spot.getAddress())) {
+                            stop.setAddress(spot.getAddress());
+                        }
+                        if (StringUtils.hasText(spot.getCoverImage())) {
+                            stop.setImageUrl(spot.getCoverImage());
+                        }
+                    }
+                }
+
                 stopMapper.insert(stop);
                 if (stopDTO.getStopOrder() != null) {
                     stopOrderToId.put(stopDTO.getStopOrder(), stop.getId());

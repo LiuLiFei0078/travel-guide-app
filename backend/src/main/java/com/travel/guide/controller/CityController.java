@@ -65,6 +65,14 @@ public class CityController {
             return Result.fail("城市名称不能为空");
         }
 
+        LambdaQueryWrapper<City> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(City::getName, city.getName()).last("LIMIT 1");
+        City existingCity = cityService.getOne(wrapper);
+        if (existingCity != null) {
+            log.info("已存在同名城市：name={}, id={}", city.getName(), existingCity.getId());
+            return Result.success(existingCity);
+        }
+
         city.setId(null);
         if (city.getStatus() == null) {
             city.setStatus(1);

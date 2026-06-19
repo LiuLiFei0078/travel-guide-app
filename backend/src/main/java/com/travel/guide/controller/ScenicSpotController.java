@@ -3,7 +3,9 @@ package com.travel.guide.controller;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.travel.guide.common.Result;
+import com.travel.guide.entity.City;
 import com.travel.guide.entity.ScenicSpot;
+import com.travel.guide.service.CityService;
 import com.travel.guide.service.ScenicSpotService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,9 +27,11 @@ public class ScenicSpotController {
     private static final Logger log = LoggerFactory.getLogger(ScenicSpotController.class);
 
     private final ScenicSpotService scenicSpotService;
+    private final CityService cityService;
 
-    public ScenicSpotController(ScenicSpotService scenicSpotService) {
+    public ScenicSpotController(ScenicSpotService scenicSpotService, CityService cityService) {
         this.scenicSpotService = scenicSpotService;
+        this.cityService = cityService;
     }
 
     @GetMapping
@@ -85,6 +89,10 @@ public class ScenicSpotController {
         }
 
         scenicSpotService.save(scenicSpot);
+
+        // 兜底：如果有空字段，尝试通过高德和 AI 自动补全
+        completeSpotInfoIfNeeded(scenicSpot);
+
         return Result.success(scenicSpot);
     }
 
@@ -101,7 +109,57 @@ public class ScenicSpotController {
 
         scenicSpot.setId(id);
         scenicSpotService.updateById(scenicSpot);
+
+        // 兜底：如果有空字段，尝试通过高德和 AI 自动补全
+        ScenicSpot updated = scenicSpotService.getById(id);
+        if (updated != null) {
+            completeSpotInfoIfNeeded(updated);
+        }
+
         return Result.success(scenicSpotService.getById(id));
+    }
+
+    @PostMapping("/complete")
+    public Result<ScenicSpot> completeSpotInfo(@RequestBody ScenicSpot scenicSpot) {
+        if (scenicSpot == null) {
+            return Result.fail("请求参数不能为空");
+        }
+        if (!StringUtils.hasText(scenicSpot.getName())) {
+            return Result.fail("景点名称不能为空");
+        }
+        if (scenicSpot.getCityId() == null) {
+            return Result.fail("城市ID不能为空");
+        }
+
+        City city = cityService.getById(scenicSpot.getCityId());
+        if (city == null) {
+            return Result.fail("城市不存在");
+        }
+
+        log.info("AI 补全景点信息：name={}, cityId={}, city={}",
+                scenicSpot.getName(), scenicSpot.getCityId(), city.getName());
+
+        scenicSpotService.completeSpotInfoIfMissing(scenicSpot, city.getName());
+
+        return Result.success(scenicSpot);
+    }
+
+    private void completeSpotInfoIfNeeded(ScenicSpot scenicSpot) {
+        if (scenicSpot == null || scenicSpot.getId() == null) {
+            return;
+        }
+        if (!StringUtils.hasText(scenicSpot.getName()) || scenicSpot.getCityId() == null) {
+            return;
+        }
+
+        City city = cityService.getById(scenicSpot.getCityId());
+        if (city == null || !StringUtils.hasText(city.getName())) {
+            return;
+        }
+
+        log.info("景点有空字段，尝试高德和 AI 自动补全：spotId={}, name={}, city={}",
+                scenicSpot.getId(), scenicSpot.getName(), city.getName());
+        scenicSpotService.completeSpotInfoIfMissing(scenicSpot, city.getName());
     }
 
     @DeleteMapping("/{id}")

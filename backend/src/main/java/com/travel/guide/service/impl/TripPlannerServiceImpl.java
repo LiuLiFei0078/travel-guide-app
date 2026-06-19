@@ -477,6 +477,13 @@ public class TripPlannerServiceImpl implements TripPlannerService {
         item.setAddress(spot.getAddress());
         item.setDescription(spot.getDescription());
         item.setTips(spot.getTips());
+        if (spot.getLongitude() != null) {
+            item.setLongitude(String.valueOf(spot.getLongitude()));
+        }
+        if (spot.getLatitude() != null) {
+            item.setLatitude(String.valueOf(spot.getLatitude()));
+        }
+        item.setAmapPoiId(spot.getAmapPoiId());
         return item;
     }
 

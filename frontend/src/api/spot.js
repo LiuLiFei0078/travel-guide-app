@@ -37,3 +37,11 @@ export function deleteSpot(id) {
     method: 'DELETE'
   })
 }
+
+export function completeSpotInfo(data) {
+  return request({
+    url: '/api/spots/complete',
+    method: 'POST',
+    data
+  })
+}

@@ -1,14 +1,5 @@
 import { BASE_URL } from '../config'
 
-function showToast(title) {
-  if (typeof uni !== 'undefined' && uni.showToast) {
-    uni.showToast({
-      title,
-      icon: 'none'
-    })
-  }
-}
-
 export function request(options = {}) {
   const {
     url,
@@ -33,20 +24,17 @@ export function request(options = {}) {
           resolve(body.data)
           return
         }
-
         const message = body.message || '请求失败'
-        showToast(message)
-        reject({
-          message,
-          response
-        })
+        if (typeof uni !== 'undefined' && uni.showToast) {
+          uni.showToast({ title: message, icon: 'none' })
+        }
+        reject({ message, response })
       },
       fail: (error) => {
-        showToast('网络请求失败')
-        reject({
-          message: '网络请求失败',
-          error
-        })
+        if (typeof uni !== 'undefined' && uni.showToast) {
+          uni.showToast({ title: '网络请求失败', icon: 'none' })
+        }
+        reject({ message: '网络请求失败', error })
       }
     })
   })

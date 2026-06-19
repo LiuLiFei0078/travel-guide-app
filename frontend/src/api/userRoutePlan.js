@@ -42,8 +42,7 @@ export function deleteUserRoutePlan(id, userId) {
     return Promise.reject(new Error('用户ID不能为空'))
   }
   return request({
-    url: `/api/user-route-plans/${id}`,
-    method: 'DELETE',
-    params: { userId }
+    url: `/api/user-route-plans/${id}?userId=${userId}`,
+    method: 'DELETE'
   })
 }

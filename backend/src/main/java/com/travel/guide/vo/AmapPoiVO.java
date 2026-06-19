@@ -26,4 +26,6 @@ public class AmapPoiVO {
     private String tel;
 
     private String businessArea;
+
+    private String formattedAddress;
 }

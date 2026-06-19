@@ -5,10 +5,18 @@
     <view v-else class="card">
       <view class="field">
         <view class="label">所属城市 <text class="required">*</text></view>
-        <picker v-if="cityOptions.length" :range="cityOptions" range-key="name" :value="cityIndex" @change="onCityChange">
-          <view class="picker-box">{{ selectedCityName || '请选择城市' }}</view>
-        </picker>
-        <input v-model="form.cityId" class="input" type="number" placeholder="cityId" />
+        <view class="city-selector">
+          <input v-model="citySearchKeyword" class="input" placeholder="搜索或输入城市名称" @input="onCitySearchInput" />
+          <button class="outline-btn small-btn" @click="confirmAddCity">新增城市</button>
+        </view>
+        <view v-if="filteredCityOptions.length" class="city-options-list">
+          <view v-for="city in filteredCityOptions" :key="city.id" class="city-option-item" :class="{ selected: Number(city.id) === Number(this.form.cityId) }" @click="selectCity(city)">
+            <view class="city-option-name">{{ city.name }}</view>
+            <view class="city-option-id">ID {{ city.id }}</view>
+          </view>
+        </view>
+        <view v-if="!filteredCityOptions.length && citySearchKeyword" class="city-empty">未找到城市，可点击"新增城市"创建</view>
+        <view v-if="selectedCityNameDisplay" class="city-selected-tag">已选择：{{ selectedCityNameDisplay }}</view>
       </view>
       <view class="field">
         <view class="label">景点名称 <text class="required">*</text></view>
@@ -16,7 +24,12 @@
       </view>
       <view class="poi-section">
         <view class="label">从高德地图选择地点</view>
-        <AmapPoiPicker v-model="selectedPoi" mode="single" :city="selectedCityName" @selected="onPoiSelected" />
+        <AmapPoiPicker v-model="selectedPoi" mode="single" :city="selectedCityNameRaw" @selected="onPoiSelected" />
+      </view>
+      <view class="field">
+        <view class="label">AI 智能补全</view>
+        <view class="ai-hint">选择城市和景点名称后，可点击"AI补全"自动生成景点信息</view>
+        <button class="outline-btn ai-btn" :loading="aiCompleting" @click="aiComplete">AI补全空字段</button>
       </view>
       <view class="field">
         <view class="label">封面图 <text class="required">*</text></view>
@@ -76,8 +89,8 @@
 </template>
 
 <script>
-import { getCityList } from '../../api/city'
-import { createSpot, getSpotDetail, updateSpot } from '../../api/spot'
+import { getCityList, createCity } from '../../api/city'
+import { createSpot, getSpotDetail, updateSpot, completeSpotInfo } from '../../api/spot'
 import { fillDemoImage, normalizeNumber, normalizeNullableNumber, showError } from '../../utils/admin'
 import { uploadImage } from '../../utils/upload'
 import { resolveImageUrl } from '../../config'
@@ -93,9 +106,10 @@ export default {
       loading: false,
       saving: false,
       uploading: false,
+      aiCompleting: false,
       selectedPoi: null,
       cityOptions: [],
-      cityIndex: 0,
+      citySearchKeyword: '',
       form: {
         cityId: '',
         name: '',
@@ -103,6 +117,8 @@ export default {
         address: '',
         latitude: '',
         longitude: '',
+        amapPoiId: '',
+        formattedAddress: '',
         openTime: '',
         ticketPrice: '',
         description: '',
@@ -118,9 +134,20 @@ export default {
     isEdit() {
       return !!this.id
     },
-    selectedCityName() {
-      const city = this.cityOptions[this.cityIndex]
-      return city ? `${city.name}（ID ${city.id}）` : ''
+    filteredCityOptions() {
+      if (!this.citySearchKeyword) {
+        return this.cityOptions.slice(0, 10)
+      }
+      const keyword = this.citySearchKeyword.toLowerCase()
+      return this.cityOptions.filter((city) => city.name.toLowerCase().includes(keyword)).slice(0, 10)
+    },
+    selectedCityNameDisplay() {
+      const city = this.cityOptions.find((c) => Number(c.id) === Number(this.form.cityId))
+      return city ? city.name : ''
+    },
+    selectedCityNameRaw() {
+      const city = this.cityOptions.find((c) => Number(c.id) === Number(this.form.cityId))
+      return city ? city.name : ''
     }
   },
   async onLoad(options) {
@@ -143,9 +170,39 @@ export default {
         this.cityOptions = []
       }
     },
-    syncCityIndex() {
-      const index = this.cityOptions.findIndex((item) => Number(item.id) === Number(this.form.cityId))
-      this.cityIndex = index >= 0 ? index : 0
+    onCitySearchInput() {},
+    selectCity(city) {
+      this.form.cityId = city.id
+      this.citySearchKeyword = city.name
+    },
+    async confirmAddCity() {
+      const keyword = this.citySearchKeyword.trim()
+      if (!keyword) {
+        uni.showToast({ title: '请输入城市名称', icon: 'none' })
+        return
+      }
+      uni.showModal({
+        title: '新增城市',
+        content: `是否新增城市：${keyword}`,
+        success: async (res) => {
+          if (res.confirm) {
+            try {
+              const result = await createCity({ name: keyword })
+              if (result && result.id) {
+                await this.loadCities()
+                this.form.cityId = result.id
+                this.citySearchKeyword = result.name
+                uni.showToast({ title: '城市已新增并选中', icon: 'success' })
+              } else {
+                uni.showToast({ title: '新增失败', icon: 'none' })
+              }
+            } catch (error) {
+              console.error(error)
+              uni.showToast({ title: '新增失败', icon: 'none' })
+            }
+          }
+        }
+      })
     },
     onPoiSelected(poi) {
       if (!poi) return
@@ -159,17 +216,59 @@ export default {
         const matchedCity = this.cityOptions.find((c) => c.name && c.name.includes(poi.city))
         if (matchedCity) {
           this.form.cityId = matchedCity.id
-          this.syncCityIndex()
         } else {
           uni.showToast({ title: '未匹配到对应城市，请手动选择', icon: 'none' })
         }
       }
     },
-    onCityChange(event) {
-      this.cityIndex = Number(event.detail.value)
-      const city = this.cityOptions[this.cityIndex]
-      if (city) {
-        this.form.cityId = city.id
+    async aiComplete() {
+      if (this.aiCompleting) return
+      if (!this.form.cityId) {
+        uni.showToast({ title: '请先选择所属城市', icon: 'none' })
+        return
+      }
+      if (!this.form.name.trim()) {
+        uni.showToast({ title: '请输入景点名称', icon: 'none' })
+        return
+      }
+      this.aiCompleting = true
+      uni.showLoading({ title: 'AI 补全中...' })
+      try {
+        const result = await completeSpotInfo({
+          cityId: normalizeNumber(this.form.cityId),
+          name: this.form.name.trim(),
+          address: this.form.address,
+          latitude: normalizeNullableNumber(this.form.latitude),
+          longitude: normalizeNullableNumber(this.form.longitude),
+          amapPoiId: this.form.amapPoiId || null,
+          formattedAddress: this.form.formattedAddress || null,
+          openTime: this.form.openTime,
+          ticketPrice: this.form.ticketPrice,
+          description: this.form.description,
+          tips: this.form.tips
+        })
+        uni.hideLoading()
+        if (result) {
+          // 只更新返回的字段，不覆盖 coverImage
+          if (result.address && !this.form.address) this.form.address = result.address
+          if (result.latitude && !this.form.latitude) this.form.latitude = result.latitude
+          if (result.longitude && !this.form.longitude) this.form.longitude = result.longitude
+          if (result.amapPoiId && !this.form.amapPoiId) this.form.amapPoiId = result.amapPoiId
+          if (result.formattedAddress && !this.form.formattedAddress) this.form.formattedAddress = result.formattedAddress
+          if (result.openTime && !this.form.openTime) this.form.openTime = result.openTime
+          if (result.ticketPrice && !this.form.ticketPrice) this.form.ticketPrice = result.ticketPrice
+          if (result.description && !this.form.description) this.form.description = result.description
+          if (result.tips && !this.form.tips) this.form.tips = result.tips
+          uni.showToast({ title: 'AI 补全完成', icon: 'success' })
+        } else {
+          uni.showToast({ title: 'AI 补全失败', icon: 'none' })
+        }
+      } catch (error) {
+        uni.hideLoading()
+        console.error(error)
+        uni.showToast({ title: 'AI 补全失败', icon: 'none' })
+      } finally {
+        this.aiCompleting = false
       }
     },
     onStatusChange(event) {
@@ -219,6 +318,8 @@ export default {
           address: data.address || '',
           latitude: data.latitude ?? '',
           longitude: data.longitude ?? '',
+          amapPoiId: data.amapPoiId || '',
+          formattedAddress: data.formattedAddress || '',
           openTime: data.openTime || '',
           ticketPrice: data.ticketPrice || '',
           description: data.description || '',
@@ -226,7 +327,10 @@ export default {
           sort: data.sort ?? '',
           status: data.status ?? 1
         }
-        this.syncCityIndex()
+        const city = this.cityOptions.find((c) => Number(c.id) === Number(this.form.cityId))
+        if (city) {
+          this.citySearchKeyword = city.name
+        }
         this.statusIndex = this.form.status === 1 ? 0 : 1
       } catch (error) {
         console.error(error)
@@ -255,7 +359,7 @@ export default {
     validate() {
       const payload = this.buildPayload()
       if (!payload.cityId) {
-        uni.showToast({ title: '城市不能为空', icon: 'none' })
+        uni.showToast({ title: '请先选择或新增所属城市', icon: 'none' })
         return false
       }
       if (!payload.name) {
@@ -372,6 +476,21 @@ export default {
   background: #fafbfc;
 }
 
+.ai-hint {
+  margin-bottom: 14rpx;
+  font-size: 24rpx;
+  color: #7d8794;
+}
+
+.ai-btn {
+  margin: 0;
+  min-height: 70rpx;
+  font-size: 28rpx;
+  background: #f0f5ff;
+  border-color: #4f8cf5;
+  color: #4f8cf5;
+}
+
 .image-actions {
   display: flex;
   gap: 12rpx;
@@ -396,5 +515,68 @@ export default {
 .block-btn {
   width: 100%;
   margin-top: 20rpx;
+}
+
+.city-selector {
+  display: flex;
+  gap: 12rpx;
+}
+
+.city-selector .input {
+  flex: 1;
+}
+
+.city-options-list {
+  margin-top: 12rpx;
+  border: 1rpx solid #e4e9f0;
+  border-radius: 12rpx;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.city-option-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16rpx 22rpx;
+  border-bottom: 1rpx solid #f0f2f5;
+}
+
+.city-option-item:last-child {
+  border-bottom: none;
+}
+
+.city-option-item.selected {
+  background: #e7f3ee;
+}
+
+.city-option-name {
+  color: #151922;
+  font-size: 26rpx;
+}
+
+.city-option-id {
+  color: #8a94a3;
+  font-size: 22rpx;
+}
+
+.city-empty {
+  margin-top: 12rpx;
+  padding: 16rpx;
+  border-radius: 12rpx;
+  color: #7d8794;
+  background: #f6f7fb;
+  font-size: 24rpx;
+  text-align: center;
+}
+
+.city-selected-tag {
+  margin-top: 12rpx;
+  padding: 10rpx 18rpx;
+  border-radius: 999rpx;
+  color: #1f7a6b;
+  background: #e7f3ee;
+  font-size: 24rpx;
+  display: inline-block;
 }
 </style>
