@@ -3,7 +3,7 @@
     <LoadingState v-if="loading" />
     <view v-else-if="city">
       <view class="hero-image">
-        <image v-if="city.coverImage" class="image-fill" :src="city.coverImage" mode="aspectFill" />
+        <image v-if="getCityCover()" class="image-fill" :src="getCityCover()" mode="aspectFill" />
         <view v-else class="image-fill placeholder">暂无城市封面</view>
       </view>
       <view class="card detail-card">
@@ -56,6 +56,7 @@ import { getCityDetail } from '../../api/city'
 import { getSpots } from '../../api/spot'
 import { getGuides } from '../../api/guide'
 import { getRoutes } from '../../api/route'
+import { resolveImageUrl } from '../../config'
 import EmptyState from '../../components/EmptyState.vue'
 import LoadingState from '../../components/LoadingState.vue'
 import SectionTitle from '../../components/SectionTitle.vue'
@@ -105,6 +106,11 @@ export default {
       })
   },
   methods: {
+    getCityCover() {
+      if (!this.city) return ''
+      const image = this.city.coverImage || this.city.cover_image || this.city.image || this.city.imageUrl || ''
+      return resolveImageUrl(image)
+    },
     async loadDetail() {
       this.loading = true
       try {
