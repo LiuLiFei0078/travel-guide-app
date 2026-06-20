@@ -1,42 +1,50 @@
 {
-    "name": "旅游攻略",
-    "appid": "__UNI__AA22CCA",
-    "description": "旅游攻略 App MVP",
-    "versionName": "0.1.0",
-    "versionCode": "100",
-    "transformPx": false,
-    "@platforms": ["android"],
-    "permissions": {
-        "UniNView": {
-            "description": "UniNView原生渲染"
+    "name" : "旅游攻略",
+    "appid" : "__UNI__AA22CCA",
+    "description" : "旅游攻略 App MVP",
+    "versionName" : "0.1.0",
+    "versionCode" : "100",
+    "transformPx" : false,
+    "@platforms" : [ "android" ],
+    "permissions" : {
+        "UniNView" : {
+            "description" : "UniNView原生渲染"
         },
-        "Maps": {}
+        "Maps" : {}
     },
-    "h5": {
-        "title": "旅游攻略",
-        "router": {
-            "mode": "hash"
+    "h5" : {
+        "title" : "旅游攻略",
+        "router" : {
+            "mode" : "hash"
         }
     },
-    "app-plus": {
-        "compatible": {
-            "ignoreVersion": true
+    "app-plus" : {
+        "compatible" : {
+            "ignoreVersion" : true
         },
-        "modules": {
-            "Maps": {}
+        "modules" : {
+            "Maps" : {}
         },
-        "distribute": {
-            "android": {
-                "icon": "static/app-icon.png"
+        "distribute" : {
+            "android" : {
+                "icon" : "static/app-icon.png"
             },
-            "ios": {
-                "dSYMs": false
+            "icons" : {
+                "android" : {
+                    "hdpi" : "static/app-icons/icon-72.png",
+                    "xhdpi" : "static/app-icons/icon-96.png",
+                    "xxhdpi" : "static/app-icons/icon-144.png",
+                    "xxxhdpi" : "static/app-icons/icon-192.png"
+                }
             },
-            "plugins": {
-                "maps": {
-                    "amap": {
-                        "name": "高德地图",
-                        "appkey_android": "YOUR_AMAP_ANDROID_KEY"
+            "ios" : {
+                "dSYMs" : false
+            },
+            "plugins" : {
+                "maps" : {
+                    "amap" : {
+                        "name" : "高德地图",
+                        "appkey_android" : "YOUR_AMAP_ANDROID_KEY"
                     }
                 }
             }
