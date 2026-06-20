@@ -124,7 +124,14 @@ public class GuideArticleServiceImpl extends ServiceImpl<GuideArticleMapper, Gui
                 4. 正文可以包含小标题、行程建议、适合人群、游玩亮点、注意事项。
                 5. 不要编造过于具体的票价、营业时间、电话。
                 6. 不要出现“作为AI”等表述。
-                """.formatted(cityName, guideArticle.getTitle().trim(), tags);
+                """.formatted(cityName, guideArticle.getTitle().trim(), tags) + """
+
+                补充格式要求：
+                1. content 使用自然中文段落换行。
+                2. 小标题请直接写普通中文标题并单独成行，不要使用 ##、###、**、-、* 等 Markdown 符号。
+                3. 不要返回 Markdown 代码块，不要返回 ```json 包裹。
+                4. summary、tags、content 都只填写纯文本内容。
+                """;
     }
 
     private JsonNode parseAiJsonResponse(String content) {

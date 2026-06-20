@@ -140,6 +140,7 @@ import { generateTripPlan, getTripPlannerOptions, generateOpenTripPlan } from '.
 import { saveUserRoutePlanFromAi } from '../../api/userRoutePlan'
 import EmptyState from '../../components/EmptyState.vue'
 import { getCurrentUserId } from '../../utils/auth'
+import { safeNavigateTo } from '../../utils/navigation'
 import { clearLastTripPlan, getLastTripPlan, saveLastTripPlan } from '../../utils/tripPlanStorage'
 
 const DEFAULT_PREFERENCES = [
@@ -366,25 +367,19 @@ export default {
       if (!id) {
         return
       }
-      uni.navigateTo({
-        url: `/pages/spot/detail?id=${id}`
-      })
+      safeNavigateTo(`/pages/spot/detail?id=${id}`)
     },
     goGuide(id) {
-      uni.navigateTo({
-        url: `/pages/guide/detail?id=${id}`
-      })
+      safeNavigateTo(`/pages/guide/detail?id=${id}`)
     },
     goRoute(id) {
-      uni.navigateTo({
-        url: `/pages/route/detail?id=${id}`
-      })
+      safeNavigateTo(`/pages/route/detail?id=${id}`)
     },
     async saveToMyRoutes() {
       const userId = getCurrentUserId()
       if (!userId) {
         uni.showToast({ title: '请先登录', icon: 'none' })
-        uni.navigateTo({ url: '/pages/user/login' })
+        safeNavigateTo('/pages/user/login')
         return
       }
       if (!this.plan) {
@@ -500,9 +495,7 @@ export default {
       return stops
     },
     goMyPlans() {
-      uni.navigateTo({
-        url: '/pages/route/my-plans'
-      })
+      safeNavigateTo('/pages/route/my-plans')
     }
   }
 }

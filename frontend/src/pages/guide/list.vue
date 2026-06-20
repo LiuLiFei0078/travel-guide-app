@@ -24,6 +24,7 @@ import { getGuides } from '../../api/guide'
 import EmptyState from '../../components/EmptyState.vue'
 import LoadingState from '../../components/LoadingState.vue'
 import TravelCard from '../../components/TravelCard.vue'
+import { safeNavigateTo } from '../../utils/navigation'
 
 export default {
   components: {
@@ -101,9 +102,7 @@ export default {
       }
     },
     goDetail(id) {
-      uni.navigateTo({
-        url: `/pages/guide/detail?id=${id}`
-      })
+      safeNavigateTo(`/pages/guide/detail?id=${id}`)
     }
   }
 }

@@ -190,6 +190,7 @@ import EmptyState from '../../components/EmptyState.vue'
 import LoadingState from '../../components/LoadingState.vue'
 import SectionTitle from '../../components/SectionTitle.vue'
 import { getCurrentUserId } from '../../utils/auth'
+import { safeNavigateTo } from '../../utils/navigation'
 
 const DEFAULT_CHECKIN_IMAGE = 'https://picsum.photos/800/500?random=route-checkin'
 
@@ -973,9 +974,7 @@ export default {
       this.currentUserId = getCurrentUserId()
       if (!this.currentUserId) {
         uni.showToast({ title: '请先登录', icon: 'none' })
-        uni.navigateTo({
-          url: '/pages/user/login'
-        })
+        safeNavigateTo('/pages/user/login')
         return
       }
 
@@ -1002,9 +1001,7 @@ export default {
       }
     },
     goSpot(id) {
-      uni.navigateTo({
-        url: `/pages/spot/detail?id=${id}`
-      })
+      safeNavigateTo(`/pages/spot/detail?id=${id}`)
     },
     toNumber(value) {
       const n = Number(value)

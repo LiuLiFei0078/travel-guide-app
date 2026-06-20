@@ -19,7 +19,17 @@
       </view>
       <view class="card">
         <view class="sub-title">正文内容</view>
-        <view class="muted content-text">{{ guide.content || '暂无正文' }}</view>
+        <view v-if="formattedContent.length" class="guide-content">
+          <view
+            v-for="(block, index) in formattedContent"
+            :key="index"
+            :class="['guide-block', 'guide-' + block.type]"
+          >
+            <text v-if="block.type === 'list'" class="list-dot">•</text>
+            <text class="guide-text">{{ block.text }}</text>
+          </view>
+        </view>
+        <view v-else class="muted content-text">暂无正文内容</view>
       </view>
     </view>
     <EmptyState v-else text="攻略不存在" />
@@ -33,6 +43,7 @@ import EmptyState from '../../components/EmptyState.vue'
 import LoadingState from '../../components/LoadingState.vue'
 import { resolveImageUrl } from '../../config'
 import { getCurrentUserId } from '../../utils/auth'
+import { safeNavigateTo } from '../../utils/navigation'
 
 export default {
   components: {
@@ -54,6 +65,9 @@ export default {
         return '登录后收藏'
       }
       return this.favored ? '取消收藏' : '收藏'
+    },
+    formattedContent() {
+      return this.formatGuideContent(this.guide?.content)
     }
   },
   onLoad(options) {
@@ -93,6 +107,47 @@ export default {
       const image = this.guide?.coverImage || this.guide?.cover_image || this.guide?.imageUrl || this.guide?.image || ''
       return resolveImageUrl(image)
     },
+    formatGuideContent(content) {
+      if (!content) {
+        return []
+      }
+
+      return String(content)
+        .replace(/```(?:json|markdown)?/gi, '')
+        .replace(/```/g, '')
+        .split(/\n+/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .filter((line) => !/^(json|markdown)$/i.test(line))
+        .map((line) => {
+          if (/^#{1,6}\s+/.test(line)) {
+            return {
+              type: 'heading',
+              text: line.replace(/^#{1,6}\s+/, '').replace(/\*\*/g, '').trim()
+            }
+          }
+
+          if (/^[-*]\s+/.test(line)) {
+            return {
+              type: 'list',
+              text: line.replace(/^[-*]\s+/, '').replace(/\*\*/g, '').trim()
+            }
+          }
+
+          if (/^\d+[.)、]\s*/.test(line)) {
+            return {
+              type: 'list',
+              text: line.replace(/^\d+[.)、]\s*/, '').replace(/\*\*/g, '').trim()
+            }
+          }
+
+          return {
+            type: 'paragraph',
+            text: line.replace(/\*\*/g, '').replace(/`/g, '').trim()
+          }
+        })
+        .filter((block) => block.text)
+    },
     async loadDetail() {
       this.loading = true
       try {
@@ -121,9 +176,7 @@ export default {
       this.currentUserId = getCurrentUserId()
       if (!this.currentUserId) {
         uni.showToast({ title: '请先登录', icon: 'none' })
-        uni.navigateTo({
-          url: '/pages/user/login'
-        })
+        safeNavigateTo('/pages/user/login')
         return
       }
 
@@ -172,5 +225,42 @@ export default {
 
 .favorite-btn {
   flex: 0 0 auto;
+}
+
+.guide-content {
+  margin-top: 12rpx;
+}
+
+.guide-block {
+  margin-top: 18rpx;
+  color: #384454;
+  font-size: 28rpx;
+  line-height: 1.75;
+}
+
+.guide-heading {
+  margin-top: 28rpx;
+  color: #151922;
+  font-size: 31rpx;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.guide-list {
+  display: flex;
+  gap: 12rpx;
+  align-items: flex-start;
+}
+
+.list-dot {
+  flex: 0 0 auto;
+  color: #1f7a6b;
+  font-size: 30rpx;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.guide-text {
+  flex: 1;
 }
 </style>

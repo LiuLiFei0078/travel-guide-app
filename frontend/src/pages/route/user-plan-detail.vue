@@ -119,6 +119,7 @@ import EmptyState from '../../components/EmptyState.vue'
 import LoadingState from '../../components/LoadingState.vue'
 import { getCurrentUserId } from '../../utils/auth'
 import { hasAmapKey, loadAmap } from '../../utils/amapLoader'
+import { safeNavigateTo } from '../../utils/navigation'
 
 export default {
   components: {
@@ -198,7 +199,7 @@ export default {
       if (!userId) {
         console.warn('[AI路线详情] 当前用户ID为空，已阻止请求')
         uni.showToast({ title: '请先登录后查看路线详情', icon: 'none' })
-        uni.navigateTo({ url: '/pages/user/login' })
+        safeNavigateTo('/pages/user/login')
         this.loading = false
         return
       }
@@ -541,9 +542,7 @@ export default {
       this.selectedMarker = idx
     },
     goSpot(id) {
-      uni.navigateTo({
-        url: `/pages/spot/detail?id=${id}`
-      })
+      safeNavigateTo(`/pages/spot/detail?id=${id}`)
     },
     toNumber(value) {
       const n = Number(value)

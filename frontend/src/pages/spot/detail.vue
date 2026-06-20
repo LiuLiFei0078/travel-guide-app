@@ -38,6 +38,7 @@ import EmptyState from '../../components/EmptyState.vue'
 import LoadingState from '../../components/LoadingState.vue'
 import { getCurrentUserId } from '../../utils/auth'
 import { resolveImageUrl } from '../../config'
+import { safeNavigateTo } from '../../utils/navigation'
 
 export default {
   components: {
@@ -126,9 +127,7 @@ export default {
       this.currentUserId = getCurrentUserId()
       if (!this.currentUserId) {
         uni.showToast({ title: '请先登录', icon: 'none' })
-        uni.navigateTo({
-          url: '/pages/user/login'
-        })
+        safeNavigateTo('/pages/user/login')
         return
       }
 

@@ -38,6 +38,7 @@ import { getMyUserRoutePlans, deleteUserRoutePlan } from '../../api/userRoutePla
 import EmptyState from '../../components/EmptyState.vue'
 import LoadingState from '../../components/LoadingState.vue'
 import { getCurrentUser, getCurrentUserId } from '../../utils/auth'
+import { safeNavigateTo } from '../../utils/navigation'
 
 export default {
   components: {
@@ -101,14 +102,10 @@ export default {
       }
     },
     goLogin() {
-      uni.navigateTo({
-        url: '/pages/user/login'
-      })
+      safeNavigateTo('/pages/user/login')
     },
     goDetail(id) {
-      uni.navigateTo({
-        url: `/pages/route/user-plan-detail?id=${id}`
-      })
+      safeNavigateTo(`/pages/route/user-plan-detail?id=${id}`)
     },
     confirmDelete(plan) {
       const userId = getCurrentUserId()

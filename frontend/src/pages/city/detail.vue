@@ -61,6 +61,7 @@ import EmptyState from '../../components/EmptyState.vue'
 import LoadingState from '../../components/LoadingState.vue'
 import SectionTitle from '../../components/SectionTitle.vue'
 import TravelCard from '../../components/TravelCard.vue'
+import { safeNavigateTo } from '../../utils/navigation'
 
 export default {
   components: {
@@ -131,9 +132,7 @@ export default {
       }
     },
     goPage(url) {
-      uni.navigateTo({
-        url
-      })
+      safeNavigateTo(url)
     }
   }
 }

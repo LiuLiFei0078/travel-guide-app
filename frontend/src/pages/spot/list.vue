@@ -24,6 +24,7 @@ import { getSpots } from '../../api/spot'
 import EmptyState from '../../components/EmptyState.vue'
 import LoadingState from '../../components/LoadingState.vue'
 import TravelCard from '../../components/TravelCard.vue'
+import { safeNavigateTo } from '../../utils/navigation'
 
 export default {
   components: {
@@ -104,9 +105,7 @@ export default {
       }
     },
     goDetail(id) {
-      uni.navigateTo({
-        url: `/pages/spot/detail?id=${id}`
-      })
+      safeNavigateTo(`/pages/spot/detail?id=${id}`)
     }
   }
 }
