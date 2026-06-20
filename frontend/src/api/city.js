@@ -23,6 +23,14 @@ export function createCity(data) {
   })
 }
 
+export function completeCityInfo(data) {
+  return request({
+    url: '/api/cities/complete',
+    method: 'POST',
+    data
+  })
+}
+
 export function updateCity(id, data) {
   return request({
     url: `/api/cities/${id}`,

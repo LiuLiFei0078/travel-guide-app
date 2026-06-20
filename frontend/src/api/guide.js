@@ -23,6 +23,14 @@ export function createGuide(data) {
   })
 }
 
+export function generateGuideArticle(data) {
+  return request({
+    url: '/api/guides/generate',
+    method: 'POST',
+    data
+  })
+}
+
 export function updateGuide(id, data) {
   return request({
     url: `/api/guides/${id}`,

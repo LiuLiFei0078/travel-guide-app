@@ -17,7 +17,12 @@
         <image v-if="form.coverImage" class="preview" :src="resolveImageUrl(form.coverImage)" mode="aspectFill" @error="onImageError" />
       </view>
       <view class="field">
-        <view class="label">城市简介</view>
+        <view class="field-head">
+          <view class="label">城市简介</view>
+          <button class="outline-btn small-btn" :loading="generatingDescription" :disabled="generatingDescription" @click="generateDescriptionByAi">
+            {{ generatingDescription ? 'AI生成中...' : 'AI生成介绍' }}
+          </button>
+        </view>
         <textarea v-model="form.description" class="textarea" placeholder="请输入城市简介" />
       </view>
       <view class="field">
@@ -37,7 +42,7 @@
 </template>
 
 <script>
-import { createCity, getCityDetail, updateCity } from '../../api/city'
+import { completeCityInfo, createCity, getCityDetail, updateCity } from '../../api/city'
 import { fillDemoImage, normalizeNumber, showError } from '../../utils/admin'
 import { uploadImage } from '../../utils/upload'
 import { resolveImageUrl } from '../../config'
@@ -52,6 +57,7 @@ export default {
       loading: false,
       saving: false,
       uploading: false,
+      generatingDescription: false,
       form: {
         name: '',
         coverImage: '',
@@ -129,6 +135,33 @@ export default {
     },
     onImageError() {
       console.log('Image load error')
+    },
+    async generateDescriptionByAi() {
+      const name = this.form.name.trim()
+      if (!name) {
+        uni.showToast({ title: '请先填写城市名称', icon: 'none' })
+        return
+      }
+      if (this.generatingDescription) return
+
+      this.generatingDescription = true
+      try {
+        const data = await completeCityInfo({
+          name,
+          description: this.form.description
+        })
+        if (data && data.description) {
+          this.form.description = data.description
+          uni.showToast({ title: 'AI生成成功', icon: 'success' })
+        } else {
+          uni.showToast({ title: 'AI未返回介绍', icon: 'none' })
+        }
+      } catch (error) {
+        console.error(error)
+        showError(error, 'AI生成失败')
+      } finally {
+        this.generatingDescription = false
+      }
     },
     buildPayload() {
       return {
@@ -245,6 +278,18 @@ export default {
   display: flex;
   gap: 12rpx;
   margin-top: 12rpx;
+}
+
+.field-head {
+  display: flex;
+  gap: 16rpx;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12rpx;
+}
+
+.field-head .label {
+  margin-bottom: 0;
 }
 
 .small-btn {

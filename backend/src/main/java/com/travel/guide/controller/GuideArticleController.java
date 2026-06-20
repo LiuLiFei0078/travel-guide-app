@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.travel.guide.common.Result;
+import com.travel.guide.dto.GuideArticleGenerateRequest;
 import com.travel.guide.entity.GuideArticle;
 import com.travel.guide.service.GuideArticleService;
 import org.slf4j.Logger;
@@ -96,6 +97,30 @@ public class GuideArticleController {
 
         guideArticleService.save(guideArticle);
         return Result.success(guideArticle);
+    }
+
+    @PostMapping("/generate")
+    public Result<GuideArticle> generateGuideArticle(@RequestBody GuideArticleGenerateRequest request) {
+        try {
+            GuideArticle guideArticle = new GuideArticle();
+            if (request != null) {
+                guideArticle.setCityId(request.getCityId());
+                guideArticle.setTitle(request.getTitle());
+                guideArticle.setSummary(request.getSummary());
+                guideArticle.setContent(request.getContent());
+                guideArticle.setTags(request.getTags());
+            }
+            return Result.success(guideArticleService.generateGuideArticleByAi(
+                    guideArticle,
+                    request == null ? null : request.getCityName()));
+        } catch (IllegalArgumentException exception) {
+            return Result.fail(400, exception.getMessage());
+        } catch (IllegalStateException exception) {
+            return Result.fail(exception.getMessage());
+        } catch (Exception exception) {
+            log.warn("AI 生成攻略失败：{}", exception.getMessage());
+            return Result.fail("AI 生成攻略失败，请稍后重试");
+        }
     }
 
     @PutMapping("/{id}")

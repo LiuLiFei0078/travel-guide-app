@@ -85,6 +85,20 @@ public class CityController {
         return Result.success(city);
     }
 
+    @PostMapping("/complete")
+    public Result<City> completeCityInfo(@RequestBody City city) {
+        try {
+            return Result.success(cityService.completeCityInfoByAi(city));
+        } catch (IllegalArgumentException exception) {
+            return Result.fail(400, exception.getMessage());
+        } catch (IllegalStateException exception) {
+            return Result.fail(exception.getMessage());
+        } catch (Exception exception) {
+            log.warn("AI 生成城市简介失败：{}", exception.getMessage());
+            return Result.fail("AI 生成城市简介失败，请稍后重试");
+        }
+    }
+
     @PutMapping("/{id}")
     public Result<City> updateCity(@PathVariable Long id, @RequestBody City city) {
         if (city == null) {

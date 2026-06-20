@@ -23,6 +23,11 @@
         </view>
         <image v-if="form.coverImage" class="preview" :src="resolveImageUrl(form.coverImage)" mode="aspectFill" @error="onImageError" />
       </view>
+      <view class="ai-actions">
+        <button class="outline-btn block-btn" :loading="generatingGuide" :disabled="generatingGuide" @click="generateGuideByAi">
+          {{ generatingGuide ? 'AI生成中...' : 'AI生成攻略' }}
+        </button>
+      </view>
       <view class="field">
         <view class="label">摘要</view>
         <textarea v-model="form.summary" class="textarea small-textarea" placeholder="请输入摘要" />
@@ -55,7 +60,7 @@
 
 <script>
 import { getCityList } from '../../api/city'
-import { createGuide, getGuideDetail, updateGuide } from '../../api/guide'
+import { createGuide, generateGuideArticle, getGuideDetail, updateGuide } from '../../api/guide'
 import { fillDemoImage, normalizeNumber, showError } from '../../utils/admin'
 import { uploadImage } from '../../utils/upload'
 import { resolveImageUrl } from '../../config'
@@ -70,6 +75,7 @@ export default {
       loading: false,
       saving: false,
       uploading: false,
+      generatingGuide: false,
       cityOptions: [],
       cityIndex: 0,
       form: {
@@ -161,6 +167,45 @@ export default {
     },
     onImageError() {
       console.log('Image load error')
+    },
+    async generateGuideByAi() {
+      const cityId = normalizeNumber(this.form.cityId)
+      const title = this.form.title.trim()
+      if (!cityId) {
+        uni.showToast({ title: '请先选择城市', icon: 'none' })
+        return
+      }
+      if (!title) {
+        uni.showToast({ title: '请先填写攻略标题', icon: 'none' })
+        return
+      }
+      if (this.generatingGuide) return
+
+      const city = this.cityOptions.find((item) => Number(item.id) === Number(cityId)) || this.cityOptions[this.cityIndex]
+      this.generatingGuide = true
+      try {
+        const data = await generateGuideArticle({
+          cityId,
+          cityName: city ? city.name : '',
+          title,
+          summary: this.form.summary,
+          content: this.form.content,
+          tags: this.form.tags
+        })
+        if (data) {
+          if (data.summary !== undefined && data.summary !== null) this.form.summary = data.summary
+          if (data.content !== undefined && data.content !== null) this.form.content = data.content
+          if (data.tags !== undefined && data.tags !== null) this.form.tags = data.tags
+          uni.showToast({ title: 'AI生成成功', icon: 'success' })
+        } else {
+          uni.showToast({ title: 'AI未返回攻略', icon: 'none' })
+        }
+      } catch (error) {
+        console.error(error)
+        showError(error, 'AI生成失败')
+      } finally {
+        this.generatingGuide = false
+      }
     },
     async loadDetail() {
       this.loading = true
@@ -320,6 +365,10 @@ export default {
   display: flex;
   gap: 12rpx;
   margin-top: 12rpx;
+}
+
+.ai-actions {
+  margin-bottom: 24rpx;
 }
 
 .small-btn {
