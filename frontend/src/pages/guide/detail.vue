@@ -3,7 +3,7 @@
     <LoadingState v-if="loading" />
     <view v-else-if="guide">
       <view class="hero-image">
-        <image v-if="getGuideCoverImage()" class="image-fill" :src="getGuideCoverImage()" mode="aspectFill" />
+        <image v-if="getGuideCoverImage()" class="image-fill" :src="getGuideCoverImage()" mode="aspectFill" @click="handlePreviewImage(getGuideCoverImage())" />
         <view v-else class="image-fill placeholder">暂无攻略封面</view>
       </view>
       <view class="card">
@@ -25,8 +25,17 @@
             :key="index"
             :class="['guide-block', 'guide-' + block.type]"
           >
-            <text v-if="block.type === 'list'" class="list-dot">•</text>
-            <text class="guide-text">{{ block.text }}</text>
+            <image
+              v-if="block.type === 'image'"
+              class="content-image"
+              :src="resolveImageUrl(block.url)"
+              mode="aspectFill"
+              @click="handlePreviewImage(block.url, contentImageList)"
+            />
+            <template v-else>
+              <text v-if="block.type === 'list'" class="list-dot">•</text>
+              <text class="guide-text">{{ block.text }}</text>
+            </template>
           </view>
         </view>
         <view v-else class="muted content-text">暂无正文内容</view>
@@ -44,6 +53,7 @@ import LoadingState from '../../components/LoadingState.vue'
 import { resolveImageUrl } from '../../config'
 import { getCurrentUserId } from '../../utils/auth'
 import { safeNavigateTo } from '../../utils/navigation'
+import { previewImage } from '../../utils/imagePreview'
 
 export default {
   components: {
@@ -68,6 +78,11 @@ export default {
     },
     formattedContent() {
       return this.formatGuideContent(this.guide?.content)
+    },
+    contentImageList() {
+      return this.formattedContent
+        .filter((block) => block.type === 'image')
+        .map((block) => block.url)
     }
   },
   onLoad(options) {
@@ -103,9 +118,13 @@ export default {
       })
   },
   methods: {
+    resolveImageUrl,
     getGuideCoverImage() {
       const image = this.guide?.coverImage || this.guide?.cover_image || this.guide?.imageUrl || this.guide?.image || ''
       return resolveImageUrl(image)
+    },
+    handlePreviewImage(url, list) {
+      previewImage(url, list)
     },
     formatGuideContent(content) {
       if (!content) {
@@ -120,6 +139,14 @@ export default {
         .filter(Boolean)
         .filter((line) => !/^(json|markdown)$/i.test(line))
         .map((line) => {
+          const imageMatch = line.match(/^!\[[^\]]*]\(([^)]+)\)$/)
+          if (imageMatch && imageMatch[1]) {
+            return {
+              type: 'image',
+              url: imageMatch[1].trim()
+            }
+          }
+
           if (/^#{1,6}\s+/.test(line)) {
             return {
               type: 'heading',
@@ -146,7 +173,7 @@ export default {
             text: line.replace(/\*\*/g, '').replace(/`/g, '').trim()
           }
         })
-        .filter((block) => block.text)
+        .filter((block) => block.text || block.url)
     },
     async loadDetail() {
       this.loading = true
@@ -262,5 +289,12 @@ export default {
 
 .guide-text {
   flex: 1;
+}
+
+.content-image {
+  width: 100%;
+  height: 320rpx;
+  border-radius: 14rpx;
+  background: #dfe5ec;
 }
 </style>

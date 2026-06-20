@@ -3,7 +3,7 @@
     <LoadingState v-if="loading" />
     <view v-else-if="city">
       <view class="hero-image">
-        <image v-if="getCityCover()" class="image-fill" :src="getCityCover()" mode="aspectFill" />
+        <image v-if="getCityCover()" class="image-fill" :src="getCityCover()" mode="aspectFill" @click="handlePreviewImage(getCityCover())" />
         <view v-else class="image-fill placeholder">暂无城市封面</view>
       </view>
       <view class="card detail-card">
@@ -62,6 +62,7 @@ import LoadingState from '../../components/LoadingState.vue'
 import SectionTitle from '../../components/SectionTitle.vue'
 import TravelCard from '../../components/TravelCard.vue'
 import { safeNavigateTo } from '../../utils/navigation'
+import { previewImage } from '../../utils/imagePreview'
 
 export default {
   components: {
@@ -111,6 +112,9 @@ export default {
       if (!this.city) return ''
       const image = this.city.coverImage || this.city.cover_image || this.city.image || this.city.imageUrl || ''
       return resolveImageUrl(image)
+    },
+    handlePreviewImage(url) {
+      previewImage(url)
     },
     async loadDetail() {
       this.loading = true

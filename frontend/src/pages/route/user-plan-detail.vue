@@ -76,6 +76,14 @@
               <text v-if="stop.stayMinutes" class="stay-info">（约{{ stop.stayMinutes }}分钟）</text>
             </view>
 
+            <image
+              v-if="getStopImage(stop)"
+              class="stop-image"
+              :src="resolveImageUrl(getStopImage(stop))"
+              mode="aspectFill"
+              @click="handlePreviewImage(getStopImage(stop), userPlanPreviewImages)"
+            />
+
             <view v-if="stop.description" class="muted stop-desc">{{ stop.description }}</view>
 
             <view v-if="stop.checkinTip" class="checkin-tip">{{ stop.checkinTip }}</view>
@@ -120,6 +128,8 @@ import LoadingState from '../../components/LoadingState.vue'
 import { getCurrentUserId } from '../../utils/auth'
 import { hasAmapKey, loadAmap } from '../../utils/amapLoader'
 import { safeNavigateTo } from '../../utils/navigation'
+import { resolveImageUrl } from '../../config'
+import { previewImage } from '../../utils/imagePreview'
 
 export default {
   components: {
@@ -173,6 +183,12 @@ export default {
     },
     validMapStopsCount() {
       return this.validMapStops.length
+    },
+    userPlanPreviewImages() {
+      if (!this.detail || !this.detail.stops) return []
+      return this.detail.stops
+        .map((stop) => this.getStopImage(stop))
+        .filter(Boolean)
     }
   },
   onLoad(options) {
@@ -188,6 +204,14 @@ export default {
     this.refreshPage()
   },
   methods: {
+    resolveImageUrl,
+    getStopImage(stop) {
+      if (!stop) return ''
+      return stop.image || stop.imageUrl || stop.image_url || stop.coverImage || stop.cover_image || stop.checkinImage || stop.checkin_image || ''
+    },
+    handlePreviewImage(current, list) {
+      previewImage(current, list)
+    },
     async loadDetail(id) {
       if (!id) {
         console.warn('[AI路线详情] 路线ID为空，已阻止请求')
@@ -845,6 +869,15 @@ export default {
   margin-left: 64rpx;
   color: #1f7a6b;
   font-size: 24rpx;
+}
+
+.stop-image {
+  width: calc(100% - 64rpx);
+  height: 260rpx;
+  margin-top: 14rpx;
+  margin-left: 64rpx;
+  border-radius: 14rpx;
+  background: #dfe5ec;
 }
 
 .stay-info {

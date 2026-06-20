@@ -3,7 +3,7 @@
     <LoadingState v-if="loading" />
     <view v-else-if="route">
       <view class="hero-image">
-        <image v-if="route.coverImage" class="image-fill" :src="resolveImageUrl(route.coverImage)" mode="aspectFill" />
+        <image v-if="route.coverImage" class="image-fill" :src="resolveImageUrl(route.coverImage)" mode="aspectFill" @click="handlePreviewImage(route.coverImage, routePreviewImages)" />
         <view v-else class="image-fill placeholder">暂无路线封面</view>
       </view>
 
@@ -72,7 +72,7 @@
               <text class="muted">{{ stop.description || '暂无节点说明' }}</text>
             </view>
 
-            <image v-if="stop.image" class="spot-image" :src="resolveImageUrl(stop.image)" mode="aspectFill" />
+            <image v-if="stop.image" class="spot-image" :src="resolveImageUrl(stop.image)" mode="aspectFill" @click="handlePreviewImage(stop.image, routePreviewImages)" />
             <view v-else class="spot-image image-placeholder">暂无景点图片</view>
 
             <view class="info-grid">
@@ -97,7 +97,7 @@
             </view>
 
             <view class="checkin-card">
-              <image v-if="stop.checkinImage" class="checkin-image" :src="resolveImageUrl(stop.checkinImage)" mode="aspectFill" />
+              <image v-if="stop.checkinImage" class="checkin-image" :src="resolveImageUrl(stop.checkinImage)" mode="aspectFill" @click="handlePreviewImage(stop.checkinImage, routePreviewImages)" />
               <view class="checkin-body">
                 <view class="checkin-title">{{ stop.spotName }} 推荐打卡位</view>
                 <view v-if="stop.checkinTip" class="checkin-tip">{{ stop.checkinTip }}</view>
@@ -191,6 +191,7 @@ import LoadingState from '../../components/LoadingState.vue'
 import SectionTitle from '../../components/SectionTitle.vue'
 import { getCurrentUserId } from '../../utils/auth'
 import { safeNavigateTo } from '../../utils/navigation'
+import { previewImage } from '../../utils/imagePreview'
 
 const DEFAULT_CHECKIN_IMAGE = 'https://picsum.photos/800/500?random=route-checkin'
 
@@ -316,6 +317,21 @@ export default {
         return '正在准备高德地图，模拟路线图可先查看'
       }
       return ''
+    },
+    routePreviewImages() {
+      const images = []
+      if (this.route?.coverImage) {
+        images.push(this.route.coverImage)
+      }
+      this.stops.forEach((stop) => {
+        if (stop.image) {
+          images.push(stop.image)
+        }
+        if (stop.checkinImage) {
+          images.push(stop.checkinImage)
+        }
+      })
+      return images
     }
   },
   onLoad(options) {
@@ -333,6 +349,9 @@ export default {
     },
   methods: {
     resolveImageUrl,
+    handlePreviewImage(current, list) {
+      previewImage(current, list)
+    },
     async loadDetail() {
       this.loading = true
       try {

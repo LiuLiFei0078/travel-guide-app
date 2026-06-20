@@ -3,7 +3,7 @@
     <LoadingState v-if="loading" />
     <view v-else-if="spot">
       <view class="hero-image">
-        <image v-if="getSpotImage()" class="image-fill" :src="getSpotImage()" mode="aspectFill" />
+        <image v-if="getSpotImage()" class="image-fill" :src="getSpotImage()" mode="aspectFill" @click="handlePreviewImage(getSpotImage())" />
         <view v-else class="image-fill placeholder">暂无景点封面</view>
       </view>
       <view class="card">
@@ -39,6 +39,7 @@ import LoadingState from '../../components/LoadingState.vue'
 import { getCurrentUserId } from '../../utils/auth'
 import { resolveImageUrl } from '../../config'
 import { safeNavigateTo } from '../../utils/navigation'
+import { previewImage } from '../../utils/imagePreview'
 
 export default {
   components: {
@@ -98,6 +99,9 @@ export default {
     getSpotImage() {
       const image = this.spot?.coverImage || this.spot?.cover_image || this.spot?.image || this.spot?.imageUrl || this.spot?.cover || ''
       return resolveImageUrl(image)
+    },
+    handlePreviewImage(url) {
+      previewImage(url)
     },
     async loadDetail() {
       this.loading = true
