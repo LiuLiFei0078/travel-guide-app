@@ -154,7 +154,7 @@ public class UserController {
      */
     @PostMapping("/reset-password-by-phone")
     public Result<Void> resetPasswordByPhone(@RequestBody Map<String, String> body) {
-        log.info("收到重置密码请求：body={}", body);
+        log.info("收到重置密码请求");
         String phone = body == null ? null : body.get("phone");
         if (!StringUtils.hasText(phone)) {
             return Result.fail("手机号不能为空");
@@ -172,7 +172,7 @@ public class UserController {
 
         user.setPassword("123456");
         userService.updateById(user);
-        log.info("通过手机号重置密码：phone={}", phone);
+        log.info("通过手机号重置密码成功：userId={}", user.getId());
         return Result.success();
     }
 

@@ -16,7 +16,7 @@
       <swiper v-if="banners.length" class="banner-swiper" circular autoplay indicator-dots>
         <swiper-item v-for="banner in banners" :key="banner.id">
           <view class="banner-item">
-            <image v-if="banner.imageUrl" class="banner-image" :src="banner.imageUrl" mode="aspectFill" />
+            <image v-if="getBannerImage(banner)" class="banner-image" :src="getBannerImage(banner)" mode="aspectFill" />
             <view v-else class="banner-placeholder">旅行推荐</view>
             <view class="banner-title">{{ banner.title || '旅行推荐' }}</view>
           </view>
@@ -135,6 +135,9 @@ export default {
     this.loadHome().finally(() => uni.stopPullDownRefresh())
   },
   methods: {
+    getBannerImage(banner) {
+      return resolveImageUrl(banner.imageUrl || banner.image_url || banner.image || '')
+    },
     getCityImage(city) {
       return resolveImageUrl(city.coverImage || city.cover_image || city.image || '')
     },

@@ -41,7 +41,6 @@ export default {
       this.submitting = true
       try {
         const phone = this.form.phone.trim()
-        console.log('[忘记密码] 调用 resetPasswordByPhone, phone:', phone)
         await resetPasswordByPhone({ phone })
         uni.showToast({ title: '密码已重置为 123456', icon: 'success' })
         setTimeout(() => {

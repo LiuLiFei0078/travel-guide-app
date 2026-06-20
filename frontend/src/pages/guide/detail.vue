@@ -3,7 +3,7 @@
     <LoadingState v-if="loading" />
     <view v-else-if="guide">
       <view class="hero-image">
-        <image v-if="guide.coverImage" class="image-fill" :src="guide.coverImage" mode="aspectFill" />
+        <image v-if="getGuideCoverImage()" class="image-fill" :src="getGuideCoverImage()" mode="aspectFill" />
         <view v-else class="image-fill placeholder">暂无攻略封面</view>
       </view>
       <view class="card">
@@ -31,6 +31,7 @@ import { getGuideDetail } from '../../api/guide'
 import { addFavorite, checkFavorite, removeFavorite } from '../../api/favorite'
 import EmptyState from '../../components/EmptyState.vue'
 import LoadingState from '../../components/LoadingState.vue'
+import { resolveImageUrl } from '../../config'
 import { getCurrentUserId } from '../../utils/auth'
 
 export default {
@@ -88,6 +89,10 @@ export default {
       })
   },
   methods: {
+    getGuideCoverImage() {
+      const image = this.guide?.coverImage || this.guide?.cover_image || this.guide?.imageUrl || this.guide?.image || ''
+      return resolveImageUrl(image)
+    },
     async loadDetail() {
       this.loading = true
       try {
