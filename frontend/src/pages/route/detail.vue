@@ -184,6 +184,7 @@ import { getRouteDetail } from '../../api/route'
 import { getCityDetail } from '../../api/city'
 import { getSpotDetail } from '../../api/spot'
 import { addFavorite, checkFavorite, removeFavorite } from '../../api/favorite'
+import { recordUserBehavior } from '../../api/userBehavior'
 import { hasAmapKey, loadAmap } from '../../utils/amapLoader'
 import { resolveImageUrl } from '../../config'
 import EmptyState from '../../components/EmptyState.vue'
@@ -358,6 +359,7 @@ export default {
         const data = await getRouteDetail(this.id)
         this.route = data.route
         this.details = this.sortDetails(data.details || [])
+        this.recordRouteBehavior('VIEW', 1)
         await Promise.all([this.loadCity(), this.enrichStops()])
         this.selectedStopKey = this.stops.length ? this.stops[0].key : ''
         this.$nextTick(() => {
@@ -1013,11 +1015,26 @@ export default {
           targetId: this.id,
           targetType: 'route'
         })
+        this.recordRouteBehavior('FAVORITE', 3)
         this.favored = true
         uni.showToast({ title: '已收藏', icon: 'none' })
       } catch (error) {
         console.error(error)
       }
+    },
+    recordRouteBehavior(behaviorType, score) {
+      const userId = getCurrentUserId()
+      if (!userId || !this.route) {
+        return
+      }
+      recordUserBehavior({
+        userId,
+        behaviorType,
+        targetType: 'ROUTE',
+        targetId: this.route.id || this.id,
+        cityId: this.route.cityId || null,
+        score
+      }).catch(() => {})
     },
     goSpot(id) {
       safeNavigateTo(`/pages/spot/detail?id=${id}`)

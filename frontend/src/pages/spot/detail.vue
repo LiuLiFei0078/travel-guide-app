@@ -34,6 +34,7 @@
 <script>
 import { getSpotDetail } from '../../api/spot'
 import { addFavorite, checkFavorite, removeFavorite } from '../../api/favorite'
+import { recordUserBehavior } from '../../api/userBehavior'
 import EmptyState from '../../components/EmptyState.vue'
 import LoadingState from '../../components/LoadingState.vue'
 import { getCurrentUserId } from '../../utils/auth'
@@ -107,6 +108,7 @@ export default {
       this.loading = true
       try {
         this.spot = await getSpotDetail(this.id)
+        this.recordSpotBehavior('VIEW', 1)
         await this.loadFavoriteStatus()
       } catch (error) {
         console.error(error)
@@ -151,11 +153,26 @@ export default {
           targetId: this.id,
           targetType: 'spot'
         })
+        this.recordSpotBehavior('FAVORITE', 3)
         this.favored = true
         uni.showToast({ title: '已收藏', icon: 'none' })
       } catch (error) {
         console.error(error)
       }
+    },
+    recordSpotBehavior(behaviorType, score) {
+      const userId = getCurrentUserId()
+      if (!userId || !this.spot) {
+        return
+      }
+      recordUserBehavior({
+        userId,
+        behaviorType,
+        targetType: 'SPOT',
+        targetId: this.spot.id || this.id,
+        cityId: this.spot.cityId || null,
+        score
+      }).catch(() => {})
     }
   }
 }

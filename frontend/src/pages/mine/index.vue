@@ -50,6 +50,40 @@
       </view>
     </view>
 
+    <view v-if="currentUser" class="card interest-card">
+      <view class="sub-title">我的兴趣画像</view>
+      <view class="muted admin-tip">根据浏览、搜索、收藏和保存路线行为生成简单统计。</view>
+      <button class="outline-btn interest-btn" :disabled="interestLoading" @click="loadInterestProfile">
+        {{ interestLoading ? '统计中...' : '查看兴趣画像' }}
+      </button>
+      <view v-if="interestProfile" class="interest-profile">
+        <view class="interest-section">
+          <view class="interest-title">偏好城市 Top5</view>
+          <view v-for="item in interestProfile.cityScores" :key="`city-${item.cityId}`" class="interest-row">
+            <text>城市 #{{ item.cityId }}</text>
+            <text>{{ item.score }} 分</text>
+          </view>
+          <view v-if="!interestProfile.cityScores.length" class="muted interest-empty">暂无城市偏好</view>
+        </view>
+        <view class="interest-section">
+          <view class="interest-title">搜索关键词 Top10</view>
+          <view v-for="item in interestProfile.keywordScores" :key="`keyword-${item.keyword}`" class="interest-row">
+            <text>{{ item.keyword }}</text>
+            <text>{{ item.score }} 分</text>
+          </view>
+          <view v-if="!interestProfile.keywordScores.length" class="muted interest-empty">暂无搜索关键词</view>
+        </view>
+        <view class="interest-section">
+          <view class="interest-title">内容类型分数</view>
+          <view v-for="item in interestProfile.typeScores" :key="`type-${item.targetType}`" class="interest-row">
+            <text>{{ behaviorTypeText(item.targetType) }}</text>
+            <text>{{ item.score }} 分</text>
+          </view>
+          <view v-if="!interestProfile.typeScores.length" class="muted interest-empty">暂无类型统计</view>
+        </view>
+      </view>
+    </view>
+
     <SectionTitle title="我的收藏" />
     <view v-if="!currentUser">
       <EmptyState text="登录后查看收藏" />
@@ -73,6 +107,7 @@
 
 <script>
 import { getFavorites, removeFavorite } from '../../api/favorite'
+import { getUserBehaviorProfile } from '../../api/userBehavior'
 import EmptyState from '../../components/EmptyState.vue'
 import LoadingState from '../../components/LoadingState.vue'
 import SectionTitle from '../../components/SectionTitle.vue'
@@ -88,8 +123,10 @@ export default {
   data() {
     return {
       loading: false,
+      interestLoading: false,
       currentUser: null,
-      favorites: []
+      favorites: [],
+      interestProfile: null
     }
   },
   computed: {
@@ -209,7 +246,28 @@ export default {
       clearCurrentUser()
       this.currentUser = null
       this.favorites = []
+      this.interestProfile = null
       uni.showToast({ title: '已退出登录', icon: 'none' })
+    },
+    async loadInterestProfile() {
+      if (!this.currentUser || this.currentUser.id == null) {
+        uni.showToast({ title: '请先登录', icon: 'none' })
+        return
+      }
+      this.interestLoading = true
+      try {
+        const data = await getUserBehaviorProfile(this.currentUser.id)
+        this.interestProfile = {
+          cityScores: data.cityScores || [],
+          keywordScores: data.keywordScores || [],
+          typeScores: data.typeScores || []
+        }
+      } catch (error) {
+        console.error(error)
+        uni.showToast({ title: '兴趣统计加载失败', icon: 'none' })
+      } finally {
+        this.interestLoading = false
+      }
     },
     goFavoriteDetail(item) {
       const map = {
@@ -253,6 +311,16 @@ export default {
         'user-note': '游记'
       }
       return map[type] || type || '收藏'
+    },
+    behaviorTypeText(type) {
+      const map = {
+        CITY: '城市',
+        SPOT: '景点',
+        GUIDE: '攻略',
+        ROUTE: '路线',
+        KEYWORD: '关键词'
+      }
+      return map[type] || type || '未知类型'
     }
   }
 }
@@ -335,6 +403,10 @@ export default {
   margin-top: 24rpx;
 }
 
+.interest-card {
+  margin-top: 24rpx;
+}
+
 .admin-tip {
   margin-top: 10rpx;
 }
@@ -363,5 +435,49 @@ export default {
 .note-btn {
   flex: 1;
   margin: 0;
+}
+
+.interest-btn {
+  width: 100%;
+  min-height: 64rpx;
+  margin: 18rpx 0 0;
+  font-size: 25rpx;
+}
+
+.interest-profile {
+  display: grid;
+  gap: 18rpx;
+  margin-top: 20rpx;
+}
+
+.interest-section {
+  padding: 16rpx;
+  border-radius: 14rpx;
+  background: #f6f8fb;
+}
+
+.interest-title {
+  margin-bottom: 10rpx;
+  color: #151922;
+  font-size: 26rpx;
+  font-weight: 700;
+}
+
+.interest-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 18rpx;
+  padding: 10rpx 0;
+  color: #384454;
+  font-size: 24rpx;
+  border-bottom: 1rpx solid #e8edf3;
+}
+
+.interest-row:last-child {
+  border-bottom: none;
+}
+
+.interest-empty {
+  font-size: 24rpx;
 }
 </style>

@@ -48,6 +48,7 @@
 <script>
 import { getGuideDetail } from '../../api/guide'
 import { addFavorite, checkFavorite, removeFavorite } from '../../api/favorite'
+import { recordUserBehavior } from '../../api/userBehavior'
 import EmptyState from '../../components/EmptyState.vue'
 import LoadingState from '../../components/LoadingState.vue'
 import { resolveImageUrl } from '../../config'
@@ -179,6 +180,7 @@ export default {
       this.loading = true
       try {
         this.guide = await getGuideDetail(this.id)
+        this.recordGuideBehavior('VIEW', 1)
         await this.loadFavoriteStatus()
       } catch (error) {
         console.error(error)
@@ -223,11 +225,26 @@ export default {
           targetId: this.id,
           targetType: 'guide'
         })
+        this.recordGuideBehavior('FAVORITE', 3)
         this.favored = true
         uni.showToast({ title: '已收藏', icon: 'none' })
       } catch (error) {
         console.error(error)
       }
+    },
+    recordGuideBehavior(behaviorType, score) {
+      const userId = getCurrentUserId()
+      if (!userId || !this.guide) {
+        return
+      }
+      recordUserBehavior({
+        userId,
+        behaviorType,
+        targetType: 'GUIDE',
+        targetId: this.guide.id || this.id,
+        cityId: this.guide.cityId || null,
+        score
+      }).catch(() => {})
     }
   }
 }

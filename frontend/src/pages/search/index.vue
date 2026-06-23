@@ -72,10 +72,12 @@
 
 <script>
 import { searchTravel } from '../../api/search'
+import { recordUserBehavior } from '../../api/userBehavior'
 import EmptyState from '../../components/EmptyState.vue'
 import LoadingState from '../../components/LoadingState.vue'
 import SectionTitle from '../../components/SectionTitle.vue'
 import TravelCard from '../../components/TravelCard.vue'
+import { getCurrentUserId } from '../../utils/auth'
 import { safeNavigateTo } from '../../utils/navigation'
 
 export default {
@@ -143,6 +145,7 @@ export default {
           type: 'all',
           limit: 10
         })
+        this.recordSearchBehavior(keyword)
       } catch (error) {
         console.error(error)
         this.result = {
@@ -154,6 +157,19 @@ export default {
       } finally {
         this.loading = false
       }
+    },
+    recordSearchBehavior(keyword) {
+      const userId = getCurrentUserId()
+      if (!userId) {
+        return
+      }
+      recordUserBehavior({
+        userId,
+        behaviorType: 'SEARCH',
+        targetType: 'KEYWORD',
+        keyword,
+        score: 2
+      }).catch(() => {})
     },
     goPage(url) {
       safeNavigateTo(url)

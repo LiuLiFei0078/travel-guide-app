@@ -56,11 +56,13 @@ import { getCityDetail } from '../../api/city'
 import { getSpots } from '../../api/spot'
 import { getGuides } from '../../api/guide'
 import { getRoutes } from '../../api/route'
+import { recordUserBehavior } from '../../api/userBehavior'
 import { resolveImageUrl } from '../../config'
 import EmptyState from '../../components/EmptyState.vue'
 import LoadingState from '../../components/LoadingState.vue'
 import SectionTitle from '../../components/SectionTitle.vue'
 import TravelCard from '../../components/TravelCard.vue'
+import { getCurrentUserId } from '../../utils/auth'
 import { safeNavigateTo } from '../../utils/navigation'
 import { previewImage } from '../../utils/imagePreview'
 
@@ -129,11 +131,26 @@ export default {
         this.spots = spots.records || []
         this.guides = guides.records || []
         this.routes = routes.records || []
+        this.recordCityView()
       } catch (error) {
         console.error(error)
       } finally {
         this.loading = false
       }
+    },
+    recordCityView() {
+      const userId = getCurrentUserId()
+      if (!userId || !this.city) {
+        return
+      }
+      recordUserBehavior({
+        userId,
+        behaviorType: 'VIEW',
+        targetType: 'CITY',
+        targetId: this.city.id || this.id,
+        cityId: this.city.id || this.id,
+        score: 1
+      }).catch(() => {})
     },
     goPage(url) {
       safeNavigateTo(url)

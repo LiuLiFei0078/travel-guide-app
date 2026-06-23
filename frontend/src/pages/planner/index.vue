@@ -137,6 +137,7 @@
 <script>
 import { getCityList } from '../../api/city'
 import { generateTripPlan, getTripPlannerOptions, generateOpenTripPlan } from '../../api/tripPlanner'
+import { recordUserBehavior } from '../../api/userBehavior'
 import { saveUserRoutePlanFromAi } from '../../api/userRoutePlan'
 import EmptyState from '../../components/EmptyState.vue'
 import { getCurrentUserId } from '../../utils/auth'
@@ -411,13 +412,27 @@ export default {
           payload.pace = ''
         }
         const result = await saveUserRoutePlanFromAi(payload)
-        this.savedPlanId = result.planId
+        this.savedPlanId = result.planId || result.id
+        this.recordSaveRouteBehavior(userId, this.savedPlanId)
         uni.showToast({ title: '已保存到我的路线攻略', icon: 'none' })
       } catch (error) {
         console.error(error)
       } finally {
         this.saving = false
       }
+    },
+    recordSaveRouteBehavior(userId, planId) {
+      if (!userId) {
+        return
+      }
+      recordUserBehavior({
+        userId,
+        behaviorType: 'SAVE_ROUTE',
+        targetType: 'ROUTE',
+        targetId: planId || null,
+        cityId: this.selectedCity && !this.selectedCity.isUnlimited ? this.selectedCity.id : null,
+        score: 5
+      }).catch(() => {})
     },
     isOpenAiPlan() {
       if (!this.plan) return false
