@@ -8,8 +8,9 @@ import java.util.List;
 @Data
 public class TripPlanGenerateRequest {
 
-    @NotNull(message = "城市ID不能为空")
     private Long cityId;
+
+    private String cityName;
 
     @NotNull(message = "旅行天数不能为空")
     private Integer days;

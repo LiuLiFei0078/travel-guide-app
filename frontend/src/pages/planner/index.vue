@@ -318,8 +318,12 @@ export default {
             preferredTransportModes: ['driving', 'transit', 'walking']
           })
         } else {
+          const cityName = this.selectedCity.isUnlimited
+            ? this.manualCityName.trim()
+            : this.selectedCityName
           plan = await generateTripPlan({
-            cityId: this.selectedCity.id,
+            cityId: this.selectedCity.isUnlimited ? null : this.selectedCity.id,
+            cityName,
             days: this.days,
             pace: this.selectedPace.value || 'normal',
             preferences: this.selectedPreferences.length ? this.selectedPreferences : ['classic']

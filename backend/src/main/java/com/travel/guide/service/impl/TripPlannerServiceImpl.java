@@ -77,12 +77,11 @@ public class TripPlannerServiceImpl implements TripPlannerService {
     @Override
     public TripPlanVO generate(TripPlanGenerateRequest request) {
         validateRequest(request);
-        log.info("开始生成智能行程：cityId={}, days={}, pace={}", request.getCityId(), request.getDays(), normalizePace(request.getPace()));
-
-        City city = cityService.getById(request.getCityId());
-        if (city == null) {
-            throw new IllegalArgumentException("城市不存在");
-        }
+        City city = resolveCity(request);
+        request.setCityId(city.getId());
+        request.setCityName(city.getName());
+        log.info("开始生成智能行程：cityId={}, cityName={}, days={}, pace={}",
+                city.getId(), city.getName(), request.getDays(), normalizePace(request.getPace()));
 
         String pace = normalizePace(request.getPace());
         List<String> preferences = normalizePreferences(request.getPreferences());
@@ -376,8 +375,8 @@ public class TripPlannerServiceImpl implements TripPlannerService {
         if (request == null) {
             throw new IllegalArgumentException("请求参数不能为空");
         }
-        if (request.getCityId() == null) {
-            throw new IllegalArgumentException("城市ID不能为空");
+        if (request.getCityId() == null && !StringUtils.hasText(request.getCityName())) {
+            throw new IllegalArgumentException("城市不能为空");
         }
         if (request.getDays() == null || request.getDays() < 1) {
             throw new IllegalArgumentException("旅行天数必须大于 0");
@@ -385,6 +384,32 @@ public class TripPlannerServiceImpl implements TripPlannerService {
         if (request.getDays() > MAX_DAYS) {
             throw new IllegalArgumentException("当前最多支持 7 天游玩规划");
         }
+    }
+
+    private City resolveCity(TripPlanGenerateRequest request) {
+        if (request.getCityId() != null) {
+            City city = cityService.getById(request.getCityId());
+            if (city == null) {
+                throw new IllegalArgumentException("城市不存在");
+            }
+            return city;
+        }
+
+        String cityName = request.getCityName().trim();
+        LambdaQueryWrapper<City> exactWrapper = new LambdaQueryWrapper<>();
+        exactWrapper.eq(City::getName, cityName).last("LIMIT 1");
+        City city = cityService.getOne(exactWrapper, false);
+        if (city != null) {
+            return city;
+        }
+
+        LambdaQueryWrapper<City> prefixWrapper = new LambdaQueryWrapper<>();
+        prefixWrapper.likeRight(City::getName, cityName).last("LIMIT 1");
+        city = cityService.getOne(prefixWrapper, false);
+        if (city == null) {
+            throw new IllegalArgumentException("未找到该城市，请先在后台城市管理中添加该城市");
+        }
+        return city;
     }
 
     private TripPlanVO.SimpleCityVO buildCity(City city) {
